@@ -48,6 +48,14 @@ import {
   Send,
   Loader2
 } from "lucide-react";
+import {
+  arePlanBedTypesEqual,
+  getDefaultPlanBedType,
+  getDefaultPlanName,
+  getPlanBedTypeGroups,
+  getPlanBedTypeOptions,
+  normalizePlanBedType,
+} from "@/lib/planBedTypes";
 
 const formatDate = (dateVal) => {
   if (!dateVal) return "—";
@@ -192,7 +200,7 @@ export default function AdminDashboard() {
   const [ticketForm, setTicketForm] = useState({ subject: "", userName: "", userEmail: "", priority: "MEDIUM", status: "OPEN" });
 
   const [showPlanModal, setShowPlanModal] = useState(false);
-  const [planForm, setPlanForm] = useState({ id: "", tier: "Normal", bedType: "single", sheetsPerMonth: 1, name: "1 Bed Sheet / Month", monthlyRate: 100, depositAmount: 200 });
+  const [planForm, setPlanForm] = useState({ id: "", tier: "Normal", bedType: "", sheetsPerMonth: 1, name: "1 Bed Sheet / Month", monthlyRate: 100, depositAmount: 200 });
 
   const [productColorsList, setProductColorsList] = useState([]);
   const [colorBedType, setColorBedType] = useState("");
@@ -1248,7 +1256,7 @@ export default function AdminDashboard() {
 
     const body = {
       tier: planForm.tier || "Normal",
-      bedType: planForm.bedType || "single",
+      bedType: planForm.bedType,
       sheetsPerMonth: sheets,
       name: planName,
       monthlyRate: Number(planForm.monthlyRate),
@@ -1267,7 +1275,7 @@ export default function AdminDashboard() {
       });
       if (res.ok) {
         setShowPlanModal(false);
-        setPlanForm({ id: "", tier: "Normal", bedType: "single", sheetsPerMonth: 1, name: "1 Bed Sheet / Month", monthlyRate: 100, depositAmount: 200 });
+        setPlanForm({ id: "", tier: "Normal", bedType: "", sheetsPerMonth: 1, name: "1 Bed Sheet / Month", monthlyRate: 100, depositAmount: 200 });
         fetchData();
         alert(isEdit ? "Plan updated successfully!" : "Plan created successfully!");
       } else {
@@ -1285,7 +1293,7 @@ export default function AdminDashboard() {
     setPlanForm({
       id: plan._id,
       tier: plan.tier || "Normal",
-      bedType: plan.bedType || "single",
+      bedType: normalizePlanBedType(plan.bedType),
       sheetsPerMonth: sheets,
       name: plan.name || `${sheets} Bed Sheet${sheets > 1 ? 's' : ''} / Month`,
       monthlyRate: plan.monthlyRate || plan.price || 0,
@@ -5654,7 +5662,8 @@ export default function AdminDashboard() {
                 </div>
                 <button
                   onClick={() => {
-                    setPlanForm({ id: "", tier: "Normal", bedType: "single", sheetsPerMonth: 1, name: "1 Bed Sheet / Month", monthlyRate: 100, depositAmount: 200 });
+                    const bedType = getDefaultPlanBedType(categoriesList);
+                    setPlanForm({ id: "", tier: "Normal", bedType, sheetsPerMonth: 1, name: getDefaultPlanName(bedType), monthlyRate: 100, depositAmount: 200 });
                     setShowPlanModal(true);
                   }}
                   className="py-2.5 px-5 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs shadow-md shadow-teal-500/10 flex items-center gap-1.5 transition-all cursor-pointer"
@@ -5666,19 +5675,15 @@ export default function AdminDashboard() {
               {/* Plans Grid */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                 {(() => {
-                  const bedTypeGroups = [
-                    { id: "single", label: "Single Bed Plans" },
-                    { id: "double", label: "Double Bed Plans" }
-                  ];
+                  const bedTypeGroups = getPlanBedTypeGroups(categoriesList, plansList);
 
                   return bedTypeGroups.map((group) => {
-                    const filteredPlans = plansList.filter(p => {
-                      const pBed = (p.bedType || "").toLowerCase();
-                      return pBed.includes(group.id);
-                    });
+                    const filteredPlans = plansList.filter((plan) =>
+                      arePlanBedTypesEqual(plan.bedType, group.value)
+                    );
 
                     return (
-                      <div key={group.id} className="bg-white border border-slate-200/60 rounded-3xl p-5 shadow-sm space-y-6 flex flex-col justify-between">
+                      <div key={group.key} className="bg-white border border-slate-200/60 rounded-3xl p-5 shadow-sm space-y-6 flex flex-col justify-between">
                         <div>
                           <div className="flex items-center justify-between border-b border-slate-100 pb-4 mb-4">
                             <h3 className="font-extrabold text-slate-900 text-sm flex items-center gap-2">
@@ -5696,7 +5701,7 @@ export default function AdminDashboard() {
                                 <div className="space-y-2">
                                   <div className="flex items-center gap-2">
                                     <span className="font-bold text-slate-800 text-sm">{plan.name || `${plan.sheetsPerMonth || 1} Bed Sheet / Month`}</span>
-                                    <span className="text-[10px] bg-teal-50 text-teal-700 border border-teal-200/60 font-extrabold px-2 py-0.5 rounded uppercase">{plan.bedType === "single" ? "Single Bed" : "Double Bed"}</span>
+                                    <span className="text-[10px] bg-teal-50 text-teal-700 border border-teal-200/60 font-extrabold px-2 py-0.5 rounded uppercase">{normalizePlanBedType(plan.bedType)}</span>
                                   </div>
                                   <div className="flex items-baseline gap-3 text-xs text-slate-500">
                                     <span className="text-slate-800 font-black text-sm">MRP: ₹{plan.monthlyRate || plan.price}/mo</span>
@@ -6129,18 +6134,32 @@ export default function AdminDashboard() {
                 <div className="space-y-2">
                   <label className="text-2xs text-slate-450 font-bold uppercase block">Bed Type</label>
                   <select
-                    value={planForm.bedType || "single"}
-                    onChange={(e) => setPlanForm({ ...planForm, bedType: e.target.value })}
+                    value={planForm.bedType || ""}
+                    onChange={(e) => {
+                      const bedType = e.target.value;
+                      setPlanForm({
+                        ...planForm,
+                        bedType,
+                        name: getDefaultPlanName(bedType, planForm.sheetsPerMonth),
+                      });
+                    }}
+                    required
                     className="w-full bg-slate-50 border border-slate-200 rounded-2xl py-2 px-3 text-xs text-slate-800 focus:outline-none focus:border-teal-500 focus:bg-white font-bold transition-all"
                   >
-                    <option value="single">Single Bed</option>
-                    <option value="double">Double Bed</option>
+                    <option value="" disabled>
+                      {categoriesList.length === 0 ? "Create a category first" : "Select category"}
+                    </option>
+                    {getPlanBedTypeOptions(categoriesList, planForm.bedType).map((option) => (
+                      <option key={option.value} value={option.value} disabled={option.disabled}>
+                        {option.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>
 
               <div className="space-y-2">
-                <label className="text-2xs text-slate-450 font-bold uppercase block">Sheets Quantity (Per Month)</label>
+                <label className="text-2xs text-slate-450 font-bold uppercase block">Items Quantity (Per Month)</label>
                 <input
                   type="number"
                   min="1"
@@ -6148,13 +6167,13 @@ export default function AdminDashboard() {
                   value={planForm.sheetsPerMonth || 1}
                   onChange={(e) => {
                     const val = parseInt(e.target.value, 10) || 1;
-                    const autoName = `${val} Bed Sheet${val > 1 ? 's' : ''} / Month`;
+                    const autoName = getDefaultPlanName(planForm.bedType, val);
                     setPlanForm({ ...planForm, sheetsPerMonth: val, name: autoName });
                   }}
-                  placeholder="Enter sheet count (e.g. 1, 2, 3, 4, 5...)"
+                  placeholder="Enter item count (e.g. 1, 2, 3, 4, 5...)"
                   className="w-full bg-slate-50 border border-slate-200 rounded-2xl py-2.5 px-3.5 text-xs text-slate-800 focus:outline-none focus:border-teal-500 focus:bg-white font-bold transition-all"
                 />
-                <p className="text-[10px] text-slate-400 font-medium">Type any sheet count (e.g. 1, 2, 3, 4, 5 sheets / month)</p>
+                <p className="text-[10px] text-slate-400 font-medium">Type the number of category items included each month.</p>
               </div>
 
               <div className="space-y-2">

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import dbConnect from "@/lib/db";
 import Plan from "@/models/Plan";
 import DurationDiscount from "@/models/DurationDiscount";
+import { normalizePlanBedType } from "@/lib/planBedTypes";
 
 export async function GET() {
   try {
@@ -17,9 +18,11 @@ export async function GET() {
     }
 
     const normalizedPlans = rawPlans.map(plan => {
-      const isSingle = (plan.bedType || "").toLowerCase().includes("single");
-      const bedTypeLabel = `Bedsheet + Pillow (${isSingle ? "Single" : "Double"})`;
-      const sizeLabel = isSingle ? "6x3 ft" : "6x5 ft";
+      const bedTypeLabel = normalizePlanBedType(plan.bedType);
+      const bedTypeLower = bedTypeLabel.toLowerCase();
+      const isSingle = bedTypeLower.includes("single");
+      const isDouble = bedTypeLower.includes("double");
+      const sizeLabel = isSingle ? "6x3 ft" : isDouble ? "6x5 ft" : "";
       const monthlyRate = plan.monthlyRate !== undefined ? plan.monthlyRate : (plan.price || 100);
       const depositAmount = plan.depositAmount !== undefined ? plan.depositAmount : (plan.securityDeposit || 0);
 
@@ -28,7 +31,7 @@ export async function GET() {
         name: plan.name || `${plan.sheetsPerMonth || 1} Bed Sheet / Month`,
         tier: plan.tier || "Normal",
         bedType: bedTypeLabel,
-        bedTypeRaw: isSingle ? "single" : "double",
+        bedTypeRaw: isSingle ? "single" : isDouble ? "double" : bedTypeLabel,
         sheetsPerMonth: Number(plan.sheetsPerMonth) || 1,
         monthlyRate: Number(monthlyRate),
         depositAmount: Number(depositAmount),

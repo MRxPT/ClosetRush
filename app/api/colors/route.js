@@ -37,8 +37,12 @@ export async function GET(request) {
         { bedType: "Quilts", colorName: "Lavender Mist", hexCode: "#E9E3FF", images: ["/cat_quilt.png", "/banner_1.png"] },
         
         // Blankets colors
-        { bedType: "Blankets", colorName: "Slate Gray", hexCode: "#64748B", images: ["/cat_blankets.png", "/banner_1.png"] },
-        { bedType: "Blankets", colorName: "Deep Teal", hexCode: "#245c77", images: ["/cat_blankets.png", "/banner_1.png"] },
+        { bedType: "Blankets", colorName: "Slate Gray", hexCode: "#64748B", images: ["/cat_blankets-v2.webp", "/banner_1.png"] },
+        { bedType: "Blankets", colorName: "Deep Teal", hexCode: "#245c77", images: ["/cat_blankets-v2.webp", "/banner_1.png"] },
+
+        // Woollen bedsheet colors
+        { bedType: "Woollen Bedsheet", colorName: "Warm Ivory", hexCode: "#F3EBDD", images: ["/cat_woollen_bedsheet.webp"] },
+        { bedType: "Woollen Bedsheet", colorName: "Deep Teal", hexCode: "#245c77", images: ["/cat_woollen_bedsheet.webp"] },
       ]);
     }
     

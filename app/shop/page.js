@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -31,6 +31,14 @@ import {
 } from "lucide-react";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
+import {
+  arePlanBedTypesEqual,
+  normalizePlanBedType,
+} from "@/lib/planBedTypes";
+import {
+  getProductCategoryImage,
+  replaceLegacyCategoryImage,
+} from "@/lib/productCategoryImages";
 
 const BED_SIZES = [
   { id: "6x3", name: "6x3 (Single)", label: "Single" },
@@ -38,6 +46,22 @@ const BED_SIZES = [
   { id: "6x5", name: "6x5 (Queen)", label: "Queen" },
   { id: "6x6", name: "6x6 (King)", label: "King" }
 ];
+
+const DEFAULT_BED_TYPES = [
+  "Bedsheet + Pillow (Single)",
+  "Bedsheet + Pillow (Double)",
+];
+
+const getAvailableBedTypes = (plans) =>
+  plans.length > 0
+    ? Array.from(
+        new Set(
+          plans
+            .map((plan) => normalizePlanBedType(plan.bedType))
+            .filter(Boolean)
+        )
+      )
+    : DEFAULT_BED_TYPES;
 
 export default function ShopPage() {
   const router = useRouter();
@@ -94,6 +118,14 @@ export default function ShopPage() {
         const data = await res.json();
         if (data.success && data.plans) {
           setPlans(data.plans);
+          const fetchedBedTypes = getAvailableBedTypes(data.plans);
+          setSelectedBedType((currentBedType) =>
+            fetchedBedTypes.some((bedType) =>
+              arePlanBedTypesEqual(bedType, currentBedType)
+            )
+              ? currentBedType
+              : fetchedBedTypes[0]
+          );
         }
       }
     } catch (err) {
@@ -151,23 +183,26 @@ export default function ShopPage() {
     return () => { document.body.removeChild(script); };
   }, []);
 
-  // Ensure selectedBedType is set appropriately
-  useEffect(() => {
-    if (!selectedBedType.includes("Single") && !selectedBedType.includes("Double")) {
-      setSelectedBedType("Bedsheet + Pillow (Single)");
-    }
-  }, [selectedBedType]);
+  const availableBedTypes = useMemo(() => getAvailableBedTypes(plans), [plans]);
 
   const getFallbackColors = () => {
     const isSingle = selectedBedType.toLowerCase().includes("single");
     const isDouble = selectedBedType.toLowerCase().includes("double");
     const isBlanket = selectedBedType.toLowerCase().includes("blanket");
     const isQuilt = selectedBedType.toLowerCase().includes("quilt");
+    const categoryImage = getProductCategoryImage(selectedBedType);
+
+    if (categoryImage && !isBlanket) {
+      return [
+        { colorName: "Warm Ivory", hexCode: "#F3EBDD", images: [categoryImage] },
+        { colorName: "Deep Teal", hexCode: "#1A4F54", images: [categoryImage] }
+      ];
+    }
 
     if (isBlanket) {
       return [
-        { colorName: "Slate Gray", hexCode: "#64748B", images: ["/cat_blankets.png", "/banner_1.png"] },
-        { colorName: "Deep Teal", hexCode: "#1A4F54", images: ["/cat_blankets.png", "/banner_1.png"] }
+        { colorName: "Slate Gray", hexCode: "#64748B", images: [categoryImage, "/banner_1.png"] },
+        { colorName: "Deep Teal", hexCode: "#1A4F54", images: [categoryImage, "/banner_1.png"] }
       ];
     } else if (isQuilt) {
       return [
@@ -188,7 +223,9 @@ export default function ShopPage() {
     }
   };
 
-  const availableColors = productColors.filter(c => c.bedType === selectedBedType);
+  const availableColors = productColors
+    .filter(c => c.bedType === selectedBedType)
+    .map(replaceLegacyCategoryImage);
   const activeColorsToRender = availableColors.length > 0 ? availableColors : getFallbackColors();
 
   // Sync color selection and activeImgIdx when bedType or productColors load
@@ -285,13 +322,14 @@ export default function ShopPage() {
 
   // Calculate dynamic B2C pricing based on selection
   const getB2CPricing = () => {
-    const isSingle = selectedBedType.toLowerCase().includes("single");
     const numSheets = Number(selectedSheets) || 1;
 
-    const matchedPlan = plans.find(p => {
-      const pIsSingle = (p.bedType && p.bedType.toLowerCase().includes("single")) || (p.bedTypeRaw === "single");
-      return (isSingle ? pIsSingle : !pIsSingle) && Number(p.sheetsPerMonth) === numSheets;
-    });
+    const matchedPlan = plans.find(
+      (plan) =>
+        arePlanBedTypesEqual(plan.bedType, selectedBedType) &&
+        Number(plan.sheetsPerMonth) === numSheets
+    );
+    const isSingle = selectedBedType.toLowerCase().includes("single");
 
     let baseMRP = isSingle ? 100 : 200;
     let depositAmt = isSingle ? 200 : 400;
@@ -1017,7 +1055,7 @@ export default function ShopPage() {
                 <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#FCFBF9] border border-[#032026]/10 rounded-2xl shadow-inner">
                   <img
                     src={mainImage}
-                    alt="Bed Sheets"
+                    alt={`${selectedBedType} product`}
                     className="w-full h-full object-cover transition-all duration-500 hover:scale-105"
                   />
                   {(!currentColorObj || !currentColorObj.images || currentColorObj.images.length === 0) && (
@@ -1042,7 +1080,7 @@ export default function ShopPage() {
                             : "border-[#032026]/10 hover:border-[#032026]/30"
                         }`}
                       >
-                        <img src={img} className="w-full h-full object-cover" />
+                        <img src={img} alt={`${selectedBedType} view ${idx + 1}`} className="w-full h-full object-cover" />
                       </button>
                     ))}
                   </div>
@@ -1056,13 +1094,17 @@ export default function ShopPage() {
                         <p className="flex justify-between"><span>Premium Bed Sheets:</span> <span className="text-[#032026] font-black">{selectedSheets} Single Sheet{selectedSheets > 1 ? 's' : ''}</span></p>
                         <p className="flex justify-between"><span>Sanitized Pillow Covers:</span> <span className="text-[#032026] font-black">{selectedSheets} Pillow Cover{selectedSheets > 1 ? 's' : ''}</span></p>
                       </>
-                    ) : (
+                    ) : selectedBedType.toLowerCase().includes("double") ? (
                       <>
                         <p className="flex justify-between"><span>Premium Bed Sheets:</span> <span className="text-[#032026] font-black">{selectedSheets} Double Sheet{selectedSheets > 1 ? 's' : ''}</span></p>
                         <p className="flex justify-between"><span>Sanitized Pillow Covers:</span> <span className="text-[#032026] font-black">{selectedSheets * 2} Pillow Cover{selectedSheets * 2 > 1 ? 's' : ''}</span></p>
                       </>
+                    ) : (
+                      <p className="flex justify-between"><span>Items per month:</span> <span className="text-[#032026] font-black">{selectedSheets} × {selectedBedType}</span></p>
                     )}
-                    <p className="flex justify-between"><span>Thread Count (TC):</span> <span className="text-[#05D4B5] font-black">400 TC Organic Cotton</span></p>
+                    {(selectedBedType.toLowerCase().includes("single") || selectedBedType.toLowerCase().includes("double")) && (
+                      <p className="flex justify-between"><span>Thread Count (TC):</span> <span className="text-[#05D4B5] font-black">400 TC Organic Cotton</span></p>
+                    )}
                   </div>
 
                   <span className="text-3xs uppercase tracking-widest text-[#032026]/40 font-black block">Sanitary & Delivery Guarantees</span>
@@ -1087,25 +1129,22 @@ export default function ShopPage() {
             {/* Right Column: Interactive Configurator Panel */}
             <div className="lg:col-span-7 bg-white border border-[#032026]/10 p-6 sm:p-8 rounded-[28px] shadow-[0_15px_40px_rgba(0,0,0,0.03)] space-y-8">
               
-              {/* Type (Select Bed Dimensions) */}
+              {/* Product category */}
               <div className="space-y-3">
-                <span className="text-3xs uppercase tracking-widest text-[#032026]/50 font-black block">Type (Select Bed Dimensions)</span>
+                <span className="text-3xs uppercase tracking-widest text-[#032026]/50 font-black block">Select Product Category</span>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {[
-                    { id: "Bedsheet + Pillow (Single)", label: "Bedsheet + Pillow (Single)" },
-                    { id: "Bedsheet + Pillow (Double)", label: "Bedsheet + Pillow (Double)" }
-                  ].map((item) => (
+                  {availableBedTypes.map((bedType) => (
                     <button
-                      key={item.id}
+                      key={bedType}
                       type="button"
-                      onClick={() => setSelectedBedType(item.id)}
+                      onClick={() => setSelectedBedType(bedType)}
                       className={`py-3.5 px-4 border rounded-2xl text-center transition-all duration-300 cursor-pointer text-xs font-black uppercase tracking-wider ${
-                        selectedBedType === item.id
+                        arePlanBedTypesEqual(selectedBedType, bedType)
                           ? "bg-[#032026] text-[#05D4B5] border-[#032026] shadow-lg shadow-[#032026]/10 scale-[1.02]"
                           : "bg-[#FCFBF9] border-[#032026]/10 hover:border-[#032026]/30 text-[#032026]"
                       }`}
                     >
-                      {item.label}
+                      {bedType}
                     </button>
                   ))}
                 </div>
@@ -1116,14 +1155,13 @@ export default function ShopPage() {
                 <>
                   {/* Sheets Quantity Selection (Dynamic from DB Plans) */}
                   <div className="space-y-3">
-                    <span className="text-3xs uppercase tracking-widest text-[#032026]/50 font-black block">Select Sheets Quantity (Per Month)</span>
+                    <span className="text-3xs uppercase tracking-widest text-[#032026]/50 font-black block">Select Items Quantity (Per Month)</span>
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                       {(() => {
                         const isSingle = selectedBedType.toLowerCase().includes("single");
-                        const filteredPlans = plans.filter(p => {
-                          const pIsSingle = (p.bedType && p.bedType.toLowerCase().includes("single")) || (p.bedTypeRaw === "single");
-                          return isSingle ? pIsSingle : !pIsSingle;
-                        });
+                        const filteredPlans = plans.filter((plan) =>
+                          arePlanBedTypesEqual(plan.bedType, selectedBedType)
+                        );
 
                         const activeOptions = filteredPlans.length > 0
                           ? filteredPlans.sort((a, b) => (a.sheetsPerMonth || 1) - (b.sheetsPerMonth || 1))

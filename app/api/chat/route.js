@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import dbConnect from "@/lib/db";
 import Plan from "@/models/Plan";
 import DurationDiscount from "@/models/DurationDiscount";
+import { normalizePlanBedType } from "@/lib/planBedTypes";
 
 export async function POST(request) {
   try {
@@ -33,8 +34,8 @@ export async function POST(request) {
         const dMonths = discountObj.durationMonths;
         const dPercent = discountObj.discountPercent;
         
-        let planName = plan.tier === "Premium" ? `${plan.bedType === "single" ? "Single" : "Double"} Bed Premium` : `${plan.bedType === "single" ? "Single" : "Double"} Bed Basic`;
-        let bedTypeLabel = plan.bedType === "single" ? "Single Bed" : "Double Bed";
+        const bedTypeLabel = normalizePlanBedType(plan.bedType);
+        const planName = plan.name || `${bedTypeLabel} ${plan.tier === "Premium" ? "Premium" : "Basic"}`;
         
         let calculatedPrice = plan.monthlyRate * dMonths;
         let originalPrice = null;
