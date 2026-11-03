@@ -5,6 +5,7 @@ import Bundle from "@/models/Bundle";
 import Category from "@/models/Category";
 import Refund from "@/models/Refund";
 import { verifyAdmin } from "@/lib/adminAuth";
+import { createInvoicedOrder } from "@/lib/invoice";
 
 export async function GET() {
   try {
@@ -36,7 +37,7 @@ export async function POST(request) {
       return NextResponse.json({ error: "Required fields missing" }, { status: 400 });
     }
 
-    const newOrder = await Order.create({
+    const orderData = {
       bundleOrderId,
       userId,
       userName,
@@ -49,7 +50,8 @@ export async function POST(request) {
       startDate: startDate || new Date(),
       endDate,
       deliveryAddress,
-    });
+    };
+    const newOrder = await createInvoicedOrder(Order, orderData);
 
     return NextResponse.json({ success: true, order: newOrder });
   } catch (error) {

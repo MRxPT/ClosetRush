@@ -613,6 +613,7 @@ export default function Dashboard() {
   const sidebarItems = [
     { id: "overview", name: "Overview", icon: User },
     { id: "subscription", name: "Subscription Setup", icon: CreditCard },
+    { id: "invoices", name: "My Invoices", icon: FileText },
     { id: "support", name: "Support Tickets", icon: HelpCircle },
     { id: "profile", name: "Manage Profile", icon: Settings },
   ];
@@ -1224,8 +1225,12 @@ export default function Dashboard() {
                               </td>
                               <td className="py-3.5 px-4 text-right font-bold text-charcoal-ink">₹{order.finalPrice}</td>
                               <td className="py-3.5 px-4 text-center">
+                                {order.invoiceNumber && (
+                                  <p className="mb-1 text-[9px] font-mono font-bold text-charcoal-ink/45">{order.invoiceNumber}</p>
+                                )}
                                 <a
-                                  href={`/api/user/quote/pdf?orderId=${order.bundleOrderId}`}
+                                  href={`/api/user/quote/pdf?orderId=${order._id}`}
+                                  aria-label={`Download invoice for ${order.bundleOrderId}`}
                                   className="inline-flex items-center gap-1 px-2.5 py-1 text-3xs font-extrabold uppercase bg-charcoal-ink hover:bg-linen-gold text-white hover:text-charcoal-ink tracking-wider transition-colors duration-200"
                                 >
                                   <FileText className="w-3 h-3" /> PDF
@@ -1245,6 +1250,50 @@ export default function Dashboard() {
                   )}
                 </div>
 
+              </div>
+            )}
+
+            {/* INVOICES TAB */}
+            {activeTab === "invoices" && (
+              <div className="space-y-6 animate-fade-in">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+                  <div>
+                    <h2 className="text-xl sm:text-2xl font-bold font-serif text-charcoal-ink tracking-tight">My Invoices</h2>
+                    <p className="mt-1 text-xs font-medium text-slate-500">Download invoices for your current and previous purchases or subscriptions.</p>
+                  </div>
+                  <span className="w-fit border border-charcoal-ink/10 bg-alabaster-linen px-3 py-1 text-2xs font-bold uppercase tracking-wider text-charcoal-ink/55">{orders.length} total orders</span>
+                </div>
+
+                {orders.length > 0 ? (
+                  <div className="space-y-3">
+                    {orders.map((order) => (
+                      <article key={order._id} className="flex flex-col gap-4 border border-charcoal-ink/10 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+                        <div className="min-w-0">
+                          <div className="mb-2 flex flex-wrap items-center gap-2">
+                            <span className="font-mono text-[10px] font-bold text-charcoal-ink/55">{order.invoiceNumber || "Invoice available"}</span>
+                            <span className={`border px-2 py-0.5 text-3xs font-extrabold uppercase tracking-wider ${order.orderType === "BUY" ? "border-purple-200 bg-purple-50 text-purple-700" : "border-blue-200 bg-blue-50 text-blue-700"}`}>{order.orderType === "BUY" ? "Purchase" : "Subscription"}</span>
+                            <span className="border border-charcoal-ink/10 bg-alabaster-linen px-2 py-0.5 text-3xs font-bold uppercase text-charcoal-ink/55">{order.status}</span>
+                          </div>
+                          <h3 className="truncate text-sm font-bold text-charcoal-ink">{order.bundleName}</h3>
+                          <p className="mt-1 text-xs font-medium text-slate-500">Order {order.bundleOrderId} · {formatDate(order.startDate || order.createdAt)} · ₹{Number(order.finalPrice || order.totalAmount || 0).toLocaleString("en-IN")}</p>
+                        </div>
+                        <a
+                          href={`/api/user/quote/pdf?orderId=${order._id}`}
+                          aria-label={`Download invoice for ${order.bundleOrderId}`}
+                          className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 bg-charcoal-ink px-4 py-3 text-xs font-bold uppercase tracking-wider text-white transition-colors hover:bg-linen-gold hover:text-charcoal-ink"
+                        >
+                          <FileText className="h-4 w-4" /> Download PDF
+                        </a>
+                      </article>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="border border-dashed border-charcoal-ink/15 bg-alabaster-linen/30 py-16 text-center">
+                    <FileText className="mx-auto mb-3 h-9 w-9 text-charcoal-ink/20" />
+                    <h3 className="text-sm font-bold text-charcoal-ink">No invoices yet</h3>
+                    <p className="mx-auto mt-1 max-w-sm text-xs font-medium text-slate-500">Your invoice will appear here after a purchase or subscription payment is confirmed.</p>
+                  </div>
+                )}
               </div>
             )}
 

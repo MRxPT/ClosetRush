@@ -1864,6 +1864,7 @@ export default function AdminDashboard() {
     { name: "Plans", icon: DollarSign },
     { name: "Coupons", icon: Ticket },
     { name: "Inventory", icon: Package },
+    { name: "Invoices", icon: FileText },
     { name: "Warehouse Manager", icon: Warehouse },
     { name: "Customer Dashboard", icon: Users },
     { name: "Staff Approvals", icon: UserCheck },
@@ -3970,6 +3971,7 @@ export default function AdminDashboard() {
                         <th className="p-4 font-bold">Status</th>
                         <th className="p-4 font-bold">Timeline</th>
                         <th className="p-4 font-bold">Address</th>
+                        <th className="p-4 font-bold">Invoice</th>
                         <th className="p-4 font-bold">Actions</th>
                       </tr>
                     </thead>
@@ -4010,6 +4012,16 @@ export default function AdminDashboard() {
                             </td>
                             <td className="p-4 text-slate-600 max-w-[200px] truncate" title={o.deliveryAddress}>
                               {o.deliveryAddress || "—"}
+                            </td>
+                            <td className="p-4">
+                              {o.invoiceNumber && <p className="mb-1 font-mono text-[9px] font-bold text-slate-500">{o.invoiceNumber}</p>}
+                              <a
+                                href={`/api/user/quote/pdf?orderId=${o._id}`}
+                                className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2 py-1 text-[10px] font-bold text-teal-700 transition-all hover:bg-teal-100"
+                                title={`Download invoice for ${o.bundleOrderId}`}
+                              >
+                                <Download className="h-3 w-3" /> Invoice PDF
+                              </a>
                             </td>
                             <td className="p-4">
                               <div className="flex gap-1.5 items-center flex-wrap">
@@ -4069,8 +4081,66 @@ export default function AdminDashboard() {
                         ))}
                       {ordersList.length === 0 && (
                         <tr>
-                          <td colSpan="8" className="text-center p-8 text-slate-400">No orders registered.</td>
+                          <td colSpan="9" className="text-center p-8 text-slate-400">No orders registered.</td>
                         </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB: INVOICES */}
+          {activeTab === "Invoices" && (
+            <div className="space-y-6 animate-fadeIn">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                <div>
+                  <h1 className="text-2xl font-black leading-none text-slate-900">Invoices</h1>
+                  <p className="mt-1 text-xs text-slate-500">Download invoices for all current and previous customer orders.</p>
+                </div>
+                <span className="w-fit rounded-lg border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-black text-teal-800">{ordersList.length} orders</span>
+              </div>
+
+              <div className="overflow-hidden rounded-3xl border border-slate-200/60 bg-white shadow-sm">
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[820px] border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-200 bg-slate-50/60 text-slate-500">
+                        <th className="p-4 font-bold">Invoice number</th>
+                        <th className="p-4 font-bold">Customer</th>
+                        <th className="p-4 font-bold">Order</th>
+                        <th className="p-4 font-bold">Issued</th>
+                        <th className="p-4 text-right font-bold">Amount</th>
+                        <th className="p-4 text-right font-bold">Download</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {ordersList.map((order) => (
+                        <tr key={order._id} className="transition-colors hover:bg-slate-50/50">
+                          <td className="p-4 font-mono text-[11px] font-black text-slate-800">{order.invoiceNumber || "Created on download"}</td>
+                          <td className="p-4">
+                            <p className="font-bold text-slate-800">{order.userName || "—"}</p>
+                            <p className="mt-0.5 text-[10px] text-slate-400">{order.email || "—"}</p>
+                          </td>
+                          <td className="p-4">
+                            <p className="font-bold text-slate-700">{order.bundleOrderId}</p>
+                            <p className="mt-0.5 max-w-56 truncate text-[10px] text-slate-400">{order.bundleName}</p>
+                          </td>
+                          <td className="p-4 text-slate-600">{formatDate(order.invoice?.issuedAt || order.startDate || order.createdAt)}</td>
+                          <td className="p-4 text-right font-black text-teal-700">₹{Number(order.invoice?.total ?? order.finalPrice ?? 0).toLocaleString("en-IN")}</td>
+                          <td className="p-4 text-right">
+                            <a
+                              href={`/api/user/quote/pdf?orderId=${order._id}`}
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-[10px] font-black uppercase tracking-wider text-white transition-colors hover:bg-teal-700"
+                            >
+                              <Download className="h-3.5 w-3.5" /> PDF
+                            </a>
+                          </td>
+                        </tr>
+                      ))}
+                      {ordersList.length === 0 && (
+                        <tr><td colSpan="6" className="p-10 text-center text-slate-400">No invoices are available yet.</td></tr>
                       )}
                     </tbody>
                   </table>

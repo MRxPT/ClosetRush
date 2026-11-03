@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
+import fs from "node:fs";
+import path from "node:path";
 import { verifyToken } from "@/lib/jwt";
 import dbConnect from "@/lib/db";
 import Quote from "@/models/Quote";
 import Order from "@/models/Order";
 import User from "@/models/User";
+import { verifyAdmin } from "@/lib/adminAuth";
+import { buildInvoiceSnapshot, nextInvoiceNumber } from "@/lib/invoice";
 
 // ─── Utility helpers ────────────────────────────────────────
 function esc(str) {
@@ -38,6 +42,23 @@ function cleanAddress(addr) {
   return a;
 }
 
+function loadBrandLogo() {
+  try {
+    const data = fs.readFileSync(path.join(process.cwd(), "public", "logo.jpg"));
+    for (let index = 2; index < data.length - 9; index += 1) {
+      if (data[index] !== 0xff || data[index + 1] < 0xc0 || data[index + 1] > 0xc3) continue;
+      return {
+        data,
+        height: data.readUInt16BE(index + 5),
+        width: data.readUInt16BE(index + 7),
+      };
+    }
+  } catch (error) {
+    console.error("Invoice logo could not be loaded:", error.message);
+  }
+  return null;
+}
+
 // ─── Professional PDF Builder ───────────────────────────────
 // All coordinates: origin bottom-left, A4 = 595.28 x 841.89 pt
 function buildInvoicePDF({
@@ -63,6 +84,7 @@ function buildInvoicePDF({
   const ML = 45;   // margin left
   const MR = 45;   // margin right
   const CW = W - ML - MR; // content width = 505.28
+  const brandLogo = loadBrandLogo();
 
   let streams = [];
 
@@ -103,14 +125,17 @@ function buildInvoicePDF({
   let Y = H - 50; // cursor
 
   // ━━━ HEADER BAR ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  streams.push(rect(0, Y - 10, W, 58, 0.10, 0.12, 0.16));
-  streams.push(text(ML, Y + 20, "ClosetRush", "/F2", 22, 1, 1, 1));
-  streams.push(text(ML + 158, Y + 20, "Bedding Rentals", "/F1", 10, 0.60, 0.75, 0.72));
-  streams.push(text(ML, Y + 5, "Gurugram, Haryana, India  |  contact@closetrush.in  |  www.closetrush.in", "/F1", 7.5, 0.55, 0.70, 0.68));
+  streams.push(rect(0, Y - 10, W, 64, 0.10, 0.12, 0.16));
+  if (brandLogo) {
+    streams.push(`q\n78 0 0 52 25 ${Y - 2} cm\n/Im1 Do\nQ\n`);
+  }
+  streams.push(text(brandLogo ? ML + 68 : ML, Y + 20, "ClosetRush", "/F2", 22, 1, 1, 1));
+  streams.push(text(brandLogo ? ML + 68 : ML, Y + 6, "PREMIUM BEDDING & LINEN SERVICE", "/F2", 7.5, 0.18, 0.85, 0.75));
+  streams.push(text(brandLogo ? ML + 68 : ML, Y - 5, "Robertsganj, Sonbhadra, Uttar Pradesh - 231216  |  contact@closetrush.in", "/F1", 7.5, 0.55, 0.70, 0.68));
   // Title badge on right
   streams.push(rect(W - MR - 170, Y + 2, 170, 28, 0.05, 0.50, 0.44));
   streams.push(text(W - MR - 162, Y + 10, docTitle, "/F2", 11, 1, 1, 1));
-  Y -= 34;
+  Y -= 40;
 
   // ━━━ INVOICE META BAR ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   Y -= 28;
@@ -180,7 +205,9 @@ function buildInvoicePDF({
   FY -= 13;
   streams.push(text(FX + 8, FY, "www.closetrush.in", "/F1", 8.5, 0.30, 0.32, 0.36));
   FY -= 13;
-  streams.push(text(FX + 8, FY, "Sector 44, Gurugram, Haryana - 122003", "/F1", 8, 0.35, 0.37, 0.41));
+  streams.push(text(FX + 8, FY, "Bichpai, Robertsganj, Sonbhadra", "/F1", 8, 0.35, 0.37, 0.41));
+  FY -= 12;
+  streams.push(text(FX + 8, FY, "Uttar Pradesh - 231216", "/F1", 8, 0.35, 0.37, 0.41));
   FY -= 12;
   streams.push(text(FX + 8, FY, "GSTIN: Registered  |  CIN: Registered", "/F1", 7.5, 0.45, 0.47, 0.52));
 
@@ -305,7 +332,7 @@ function buildInvoicePDF({
   const terms = [
     "1. Security deposit is 100% refundable on return of bedding in good condition.",
     "2. Swaps are done as per your plan cycle. Please retain this invoice for your records.",
-    "3. For queries: contact@closetrush.in | Gurugram, Haryana, India - 122003",
+    "3. For queries: contact@closetrush.in | Bichpai, Robertsganj, Sonbhadra, Uttar Pradesh - 231216",
   ];
   terms.forEach(t => {
     streams.push(text(ML, Y, t, "/F1", 7.5, 0.44, 0.46, 0.50));
@@ -317,7 +344,7 @@ function buildInvoicePDF({
   streams.push(rect(0, 51, W, 3, 0.05, 0.50, 0.44)); // teal top line
   streams.push(rect(W - 5, 0, 5, 52, 0.05, 0.50, 0.44)); // teal right accent
   streams.push(text(ML, 34, "ClosetRush Bedding Rentals", "/F2", 9, 1, 1, 1));
-  streams.push(text(ML, 22, "contact@closetrush.in  |  www.closetrush.in  |  Sector 44, Gurugram, Haryana - 122003", "/F1", 7.5, 0.60, 0.70, 0.70));
+  streams.push(text(ML, 22, "contact@closetrush.in  |  www.closetrush.in  |  Bichpai, Robertsganj, Sonbhadra, UP - 231216", "/F1", 7.5, 0.60, 0.70, 0.70));
   streams.push(text(ML, 11, "UV-C Sterilized Linens  |  GST Registered  |  Computer-generated invoice — no physical signature required.", "/F1", 6.5, 0.48, 0.55, 0.55));
   streams.push(textR(W - ML, 34, "Page 1 of 1", "/F1", 7, 0.55, 0.65, 0.65));
 
@@ -341,13 +368,18 @@ function buildInvoicePDF({
   addObj("<< /Type /Catalog /Pages 2 0 R >>");
   addObj("<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
   addObj(
-    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> /Contents 4 0 R >>`
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 5 0 R /F2 6 0 R >> ${brandLogo ? "/XObject << /Im1 7 0 R >>" : ""} >> /Contents 4 0 R >>`
   );
   addObj(
     `<< /Length ${streamBytes} >>\nstream\n${contentStream}\nendstream`
   );
   addObj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
   addObj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
+  if (brandLogo) {
+    addObj(
+      `<< /Type /XObject /Subtype /Image /Width ${brandLogo.width} /Height ${brandLogo.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${brandLogo.data.length} >>\nstream\n${brandLogo.data.toString("binary")}\nendstream`
+    );
+  }
 
   // Cross-reference table
   const xrefOffset = Buffer.byteLength(pdf, "binary");
@@ -376,6 +408,7 @@ export async function GET(request) {
 
     // Check session token for authenticated user fallback
     let sessionUser = null;
+    const admin = await verifyAdmin();
     try {
       const cookieStore = await cookies();
       const token = cookieStore.get("token")?.value;
@@ -398,6 +431,9 @@ export async function GET(request) {
       const quote = await Quote.findOne({ $or: queryConds.length ? queryConds : [{ _id: quoteId }] });
       if (!quote) {
         return NextResponse.json({ error: "Quotation request not found." }, { status: 404 });
+      }
+      if (!admin && (!sessionUser || quote.email?.toLowerCase() !== sessionUser.email?.toLowerCase())) {
+        return NextResponse.json({ error: "Forbidden." }, { status: 403 });
       }
 
       const perBedRate = quote.priceQuote ? Math.round(quote.priceQuote / (quote.bedsCount || 1)) : 250;
@@ -481,28 +517,58 @@ export async function GET(request) {
         return NextResponse.json({ error: "Order not found or no active subscription." }, { status: 404 });
       }
 
-      // Re-derive pricing breakdown from stored values
-      const rent = order.calculatedRent || order.finalPrice || 0;
-      const discountAmt = order.discount || 0;
-      const discountedBase = Math.max(0, rent - discountAmt);
-      const gstAmt = order.gst || Math.round(discountedBase - (discountedBase / 1.18));
-      const depositAmt = order.depositCharged || order.securityDeposit || 0;
-      const total = order.totalAmount || order.finalPrice || (discountedBase + depositAmt);
+      const isOwner = sessionUser && (
+        order.userId === sessionUser._id.toString() ||
+        order.email?.toLowerCase() === sessionUser.email?.toLowerCase()
+      );
+      if (!admin && !isOwner) {
+        return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+      }
+
+      // Older orders predate invoices. Persist their number and totals snapshot once
+      // so all later downloads use the same immutable invoice data.
+      if (order._id && (!order.invoiceNumber || !order.invoice?.number)) {
+        const invoiceNumber = order.invoiceNumber || order.invoice?.number || await nextInvoiceNumber(order.startDate || order.createdAt);
+        const invoice = order.invoice?.number
+          ? order.invoice
+          : buildInvoiceSnapshot(order, invoiceNumber, order.startDate || order.createdAt || new Date());
+        const persisted = await Order.findOneAndUpdate(
+          {
+            _id: order._id,
+            $or: [
+              { invoiceNumber: { $exists: false } },
+              { invoiceNumber: null },
+              { "invoice.number": { $exists: false } },
+              { "invoice.number": null },
+            ],
+          },
+          { $set: { invoiceNumber, invoice } },
+          { new: true }
+        );
+        order = persisted || await Order.findById(order._id);
+      }
+
+      const snapshot = order.invoice || buildInvoiceSnapshot(order, order.invoiceNumber, order.startDate || order.createdAt);
+      const rent = snapshot.subtotal || 0;
+      const discountAmt = snapshot.discount || 0;
+      const gstAmt = snapshot.gst || 0;
+      const depositAmt = snapshot.deposit || 0;
+      const total = snapshot.total || 0;
 
       const lineItems = [
         {
-          description: `${order.bundleName || "Bedding Subscription"} — ${order.duration || "Monthly"}`,
+          description: snapshot.description || `${order.bundleName || "Bedding Subscription"} — ${order.duration || "Monthly"}`,
           qty: 1,
           rate: rent,
           amount: rent,
         },
       ];
 
-      filename = `Invoice_${order.bundleOrderId || "ClosetRush"}.pdf`;
+      filename = `Invoice_${snapshot.number || order.invoiceNumber || order.bundleOrderId || "ClosetRush"}.pdf`;
       pdfBuffer = buildInvoicePDF({
-        docTitle: "SUBSCRIPTION INVOICE",
-        invoiceNo: order.bundleOrderId || `INV-${Date.now().toString().slice(-6)}`,
-        invoiceDate: fmtDate(order.startDate || order.createdAt),
+        docTitle: order.orderType === "BUY" ? "PURCHASE INVOICE" : "SUBSCRIPTION INVOICE",
+        invoiceNo: snapshot.number || order.invoiceNumber,
+        invoiceDate: fmtDate(snapshot.issuedAt || order.startDate || order.createdAt),
         customerName: order.userName || sessionUser?.name || "Valued Customer",
         customerPhone: order.phone || sessionUser?.mobile || "—",
         customerEmail: order.email || sessionUser?.email || "—",

@@ -13,6 +13,7 @@ import Bundle from "@/models/Bundle";
 import DurationDiscount from "@/models/DurationDiscount";
 import PartnerLink from "@/models/PartnerLink";
 import { sendOrderConfirmationEmail } from "@/lib/mailer";
+import { createInvoicedOrder } from "@/lib/invoice";
 
 export async function POST(request) {
   try {
@@ -281,7 +282,7 @@ export async function POST(request) {
     }
 
     // Create a new Order in Database
-    const newOrder = await Order.create({
+    const orderData = {
       bundleOrderId,
       userId: updatedUser._id.toString(),
       userName: updatedUser.name,
@@ -308,7 +309,8 @@ export async function POST(request) {
       razorpayPaymentId: razorpay_payment_id,
       referredByCode: orderReferredByCode || undefined,
       partnerLinkId: orderPartnerLinkId || undefined,
-    });
+    };
+    const newOrder = await createInvoicedOrder(Order, orderData);
 
     // Record order in PartnerLink if attributed
     if (orderPartnerLinkId) {
