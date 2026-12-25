@@ -3,10 +3,6 @@ import { cookies } from "next/headers";
 import { verifyToken } from "@/lib/jwt";
 import dbConnect from "@/lib/db";
 import User from "@/models/User";
-import Order from "@/models/Order";
-import Quote from "@/models/Quote";
-import Bundle from "@/models/Bundle";
-import Refund from "@/models/Refund";
 
 export async function GET() {
   try {
@@ -26,34 +22,16 @@ export async function GET() {
 
     await dbConnect();
 
-    const user = await User.findById(decoded.userId).select("-password");
+    const user = await User.findById(decoded.userId)
+      .select("name email mobile address city pincode accountType selectedPlan")
+      .lean();
     if (!user) {
       return NextResponse.json({ error: "User not found." }, { status: 404 });
     }
 
-    // Fetch user orders and quotes
-    const orders = await Order.find({
-      $or: [{ email: user.email }, { userId: user._id.toString() }],
-    }).sort({ createdAt: -1 });
-
-    const quotes = await Quote.find({ email: user.email }).sort({ createdAt: -1 });
-
-    // Fetch WMS bundles linked to user's orders
-    const orderIds = orders.map(o => o._id.toString());
-    const bundles = await Bundle.find({ orderId: { $in: orderIds } });
-
-    // Fetch user refunds
-    const refunds = await Refund.find({
-      $or: [{ userEmail: user.email }, { userId: user._id.toString() }]
-    }).sort({ createdAt: -1 });
-
     return NextResponse.json({
       success: true,
       user,
-      orders,
-      quotes,
-      bundles,
-      refunds,
     });
   } catch (error) {
     console.error("Get Profile API Error:", error);
@@ -132,7 +110,7 @@ export async function PUT(request) {
         accountType,
       },
       { new: true, runValidators: true }
-    ).select("-password");
+    ).select("name email mobile address city pincode accountType selectedPlan");
 
     if (!updatedUser) {
       return NextResponse.json({ error: "User not found." }, { status: 404 });

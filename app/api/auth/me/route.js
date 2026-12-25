@@ -28,6 +28,14 @@ export async function GET() {
       return NextResponse.json({ authenticated: false, error: "User not found" }, { status: 404 });
     }
 
+    // Block inactive accounts — a deactivated user should not maintain a valid session
+    if (user.status === "INACTIVE") {
+      return NextResponse.json(
+        { authenticated: false, error: "Account disabled." },
+        { status: 403 }
+      );
+    }
+
     // Check if user has already paid a deposit previously
     let hasPaidDeposit = !!user.hasPaidDeposit;
     if (!hasPaidDeposit) {

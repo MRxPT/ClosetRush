@@ -22,7 +22,7 @@ function slugify(text) {
 
 export async function GET(request, { params }) {
   try {
-    const auth = await verifyBlogAdmin(request);
+    const auth = await verifyBlogAdmin();
     if (!auth) {
       return NextResponse.json(
         { success: false, error: "Unauthorized. Admin credentials or password required." },
@@ -53,7 +53,7 @@ export async function GET(request, { params }) {
 
 export async function PUT(request, { params }) {
   try {
-    const auth = await verifyBlogAdmin(request);
+    const auth = await verifyBlogAdmin();
     if (!auth) {
       return NextResponse.json(
         { success: false, error: "Unauthorized. Admin credentials or password required." },
@@ -136,7 +136,7 @@ export async function PUT(request, { params }) {
 
 export async function DELETE(request, { params }) {
   try {
-    const auth = await verifyBlogAdmin(request);
+    const auth = await verifyBlogAdmin();
     if (!auth) {
       return NextResponse.json(
         { success: false, error: "Unauthorized. Admin credentials or password required." },

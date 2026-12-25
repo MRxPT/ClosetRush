@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import AdminShell from "../components/admin/AdminShell";
 import {
   Users,
   LayoutDashboard,
@@ -71,8 +72,6 @@ export default function AdminDashboard() {
   const [activeTab, setActiveTab] = useState("Dashboard");
   const [sessionUser, setSessionUser] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [seedingLoading, setSeedingLoading] = useState(false);
-
   // QR Code state
   const [qrOrder, setQrOrder] = useState(null);
   const [qrDataUrl, setQrDataUrl] = useState("");
@@ -985,30 +984,8 @@ export default function AdminDashboard() {
     }
   };
 
-  // Seeder Trigger
-  const triggerSeeder = async () => {
-    setSeedingLoading(true);
-    try {
-      const res = await fetch("/api/admin/seed", {
-        method: "POST",
-        headers: {
-          "x-seed-secret": "closerush_seed_bootstrap_2026"
-        }
-      });
-      if (res.ok) {
-        alert("Database successfully seeded with ClosetRush mock data!");
-        await fetchSession();
-        await fetchData();
-      } else {
-        const err = await res.json();
-        alert("Seeding failed: " + err.error);
-      }
-    } catch (err) {
-      alert("Seeding failed: " + err.message);
-    } finally {
-      setSeedingLoading(false);
-    }
-  };
+  // Seeder trigger removed — /api/admin/seed is disabled in production.
+  // Use scripts/dev-seed.mjs locally for development seeding.
 
   // User Actions
   const toggleUserStatus = async (userId, currentStatus) => {
@@ -1854,7 +1831,7 @@ export default function AdminDashboard() {
     );
   }
 
-  // Sidebar items
+  // Sidebar items — grouped for AdminShell
   const sidebarItems = [
     { name: "Dashboard", icon: LayoutDashboard },
     { name: "Referral Links", icon: Share2 },
@@ -1876,150 +1853,73 @@ export default function AdminDashboard() {
     { name: "Blog Studio", icon: BookOpen, href: "/admin/blog" }
   ];
 
+  // Grouped navigation for AdminShell
+  const navGroups = [
+    {
+      label: "Overview",
+      items: [
+        { name: "Dashboard",          icon: LayoutDashboard },
+        { name: "Analytics",          icon: BarChart3 },
+        { name: "Push Notifications", icon: Bell },
+      ],
+    },
+    {
+      label: "Commerce",
+      items: [
+        { name: "Inventory",   icon: Package },
+        { name: "Invoices",    icon: FileText },
+        { name: "Orders",      icon: Package },
+        { name: "Coupons",     icon: Ticket },
+        { name: "Refunds",     icon: RefreshCcw },
+      ],
+    },
+    {
+      label: "Products",
+      items: [
+        { name: "Categories", icon: Tag },
+        { name: "Plans",      icon: DollarSign },
+      ],
+    },
+    {
+      label: "Customers",
+      items: [
+        { name: "Customer Dashboard", icon: Users },
+        { name: "Support Tickets",    icon: HelpCircle },
+        { name: "Quotes",             icon: FileText },
+        { name: "Waitlist",           icon: Inbox },
+      ],
+    },
+    {
+      label: "Operations",
+      items: [
+        { name: "Warehouse Manager", icon: Warehouse },
+        { name: "Staff Approvals",   icon: UserCheck },
+        { name: "Referral Links",    icon: Share2 },
+      ],
+    },
+    {
+      label: "Settings",
+      items: [
+        { name: "Brand Settings", icon: Settings },
+        { name: "Blog Studio",    icon: BookOpen, href: "/admin/blog" },
+      ],
+    },
+  ];
+
+  // Page title derived from active tab
+  const pageTitle = activeTab;
+
   return (
-    <div className="flex h-screen bg-alabaster-linen text-charcoal-ink font-sans antialiased overflow-hidden admin-theme">
-      {/* MOBILE BACKDROP */}
-      {isMobileMenuOpen && (
-        <div
-          className="fixed inset-0 bg-black/60 z-40 md:hidden backdrop-blur-xs transition-opacity"
-          onClick={() => setIsMobileMenuOpen(false)}
-        />
-      )}
-
-      {/* SIDEBAR */}
-      <aside className={`fixed inset-y-0 left-0 z-50 md:static w-72 md:w-64 bg-white border-r border-black/05 flex flex-col justify-between shrink-0 h-full overflow-hidden transition-transform duration-300 ease-in-out ${
-        isMobileMenuOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full md:translate-x-0"
-      }`}>
-        <div className="flex-1 overflow-y-auto min-h-0 py-1">
-          {/* Sidebar Header */}
-          <div className="p-5 md:p-6 border-b border-black/05 flex items-center justify-between sticky top-0 bg-white z-10">
-            <Link href="/" className="flex items-center gap-2" onClick={() => setIsMobileMenuOpen(false)}>
-              <span className="text-xl font-serif font-bold bg-gradient-to-r from-linen-gold to-charcoal-ink bg-clip-text text-transparent">
-                ClosetRush
-              </span>
-            </Link>
-            <div className="flex items-center gap-2">
-              <span className="text-[9px] font-bold bg-linen-gold/15 text-linen-gold border border-linen-gold/25 px-1.5 py-0.5 rounded-none uppercase tracking-wider">
-                Admin
-              </span>
-              <button
-                type="button"
-                onClick={() => setIsMobileMenuOpen(false)}
-                className="md:hidden p-1.5 text-charcoal-ink/50 hover:text-charcoal-ink rounded-none"
-                aria-label="Close menu"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-
-          {/* User badge */}
-          <div className="p-4 mx-3 my-4 bg-alabaster-linen border border-black/05 rounded-none flex items-center gap-3">
-            <div className="h-10 w-10 rounded-none bg-linen-gold text-white flex items-center justify-center font-bold text-sm uppercase font-serif shrink-0">
-              {sessionUser.name.charAt(0)}
-            </div>
-            <div className="overflow-hidden">
-              <h4 className="text-xs font-bold text-charcoal-ink truncate">{sessionUser.name}</h4>
-              <p className="text-[10px] text-linen-gold font-extrabold uppercase tracking-widest">{sessionUser.role}</p>
-            </div>
-          </div>
-
-          {/* Navigation Links */}
-          <nav className="px-3 pb-6 space-y-1">
-            {sidebarItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.name;
-              if (item.href) {
-                return (
-                  <Link
-                    key={item.name}
-                    href={item.href}
-                    onClick={() => setIsMobileMenuOpen(false)}
-                    className="w-full flex items-center gap-3 px-4 py-2.5 rounded-none text-xs font-bold uppercase tracking-wider text-charcoal-ink/65 hover:bg-black/02 hover:text-charcoal-ink border border-transparent transition-all"
-                  >
-                    <Icon className="h-4.5 w-4.5 shrink-0 text-linen-gold" />
-                    <span>{item.name}</span>
-                  </Link>
-                );
-              }
-              return (
-                <button
-                  key={item.name}
-                  onClick={() => {
-                    setActiveTab(item.name);
-                    setIsMobileMenuOpen(false);
-                  }}
-                  className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-none text-xs font-bold uppercase tracking-wider transition-all duration-150 cursor-pointer ${isActive
-                      ? "bg-linen-gold/10 text-linen-gold border border-linen-gold/20"
-                      : "text-charcoal-ink/65 hover:bg-black/02 hover:text-charcoal-ink border border-transparent"
-                    }`}
-                >
-                  <Icon className={`h-4.5 w-4.5 shrink-0 ${isActive ? "text-linen-gold" : "text-charcoal-ink/40"}`} />
-                  <span className="truncate">{item.name}</span>
-                </button>
-              );
-            })}
-          </nav>
-        </div>
-
-        {/* Sidebar Footer */}
-        <div className="p-4 border-t border-black/05 space-y-2 bg-white shrink-0">
-          <Link
-            href="/"
-            className="w-full flex items-center gap-3 px-4 py-2.5 rounded-none text-xs font-bold uppercase tracking-wider text-charcoal-ink/60 hover:bg-black/02 hover:text-charcoal-ink border border-transparent transition-all"
-          >
-            <Home className="h-4.5 w-4.5 text-charcoal-ink/40 shrink-0" />
-            <span>Go to Home</span>
-          </Link>
-          <button
-            onClick={handleLogout}
-            className="w-full flex items-center gap-3 px-4 py-2.5 rounded-none text-xs font-bold uppercase tracking-wider text-rose-500 hover:bg-rose-50 hover:text-rose-700 border border-transparent transition-all cursor-pointer"
-          >
-            <LogOut className="h-4.5 w-4.5 text-rose-500 shrink-0" />
-            <span>Logout</span>
-          </button>
-        </div>
-      </aside>
-
-      {/* MAIN CONTENT AREA */}
-      <main className="flex-1 flex flex-col min-w-0 bg-alabaster-linen overflow-y-auto">
-        {/* Top Navbar */}
-        <header className="h-16 border-b border-black/05 px-4 sm:px-8 flex items-center justify-between shrink-0 bg-white/80 backdrop-blur-md sticky top-0 z-30">
-          <div className="flex items-center gap-2.5 sm:gap-3">
-            <button
-              type="button"
-              onClick={() => setIsMobileMenuOpen(true)}
-              className="md:hidden p-2 -ml-1.5 text-charcoal-ink hover:text-linen-gold hover:bg-black/05 transition-colors cursor-pointer rounded-none"
-              aria-label="Open sidebar menu"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
-            <div className="flex items-center gap-1.5 sm:gap-2">
-              <span className="hidden sm:inline text-charcoal-ink/40 font-bold text-xs uppercase tracking-wider">Admin</span>
-              <span className="hidden sm:inline text-black/10 text-xs">/</span>
-              <span className="text-charcoal-ink font-bold text-xs sm:text-xs uppercase tracking-wider truncate max-w-[150px] sm:max-w-none">{activeTab}</span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 sm:gap-4">
-            <button
-              onClick={triggerSeeder}
-              disabled={seedingLoading}
-              className="py-1.5 px-2.5 sm:px-3.5 rounded-none bg-transparent hover:bg-black/05 text-charcoal-ink/75 border border-black/10 text-3xs sm:text-2xs font-extrabold uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-            >
-              <RefreshCcw className={`h-3 w-3 text-charcoal-ink/50 ${seedingLoading ? "animate-spin" : ""}`} />
-              <span className="hidden sm:inline">Reset Seeder Data</span>
-              <span className="sm:hidden">Reset</span>
-            </button>
-            <span className="h-4 w-px bg-black/10 hidden sm:inline-block" />
-            <div className="hidden sm:block text-2xs font-bold uppercase tracking-wider text-charcoal-ink/40">
-              Session: <span className="text-linen-gold font-extrabold">7d</span>
-            </div>
-          </div>
-        </header>
-
-        {/* Content Container */}
-        <div className="p-4 sm:p-6 md:p-8 flex-1">
+    <AdminShell
+      activeTab={activeTab}
+      onTabChange={setActiveTab}
+      navGroups={navGroups}
+      pageTitle={pageTitle}
+      user={sessionUser}
+      onLogout={handleLogout}
+      role="admin"
+    >
+      {/* ── All existing tab content below — untouched ── */}
           {/* TAB: DASHBOARD */}
           {activeTab === "Dashboard" && (
             <div className="space-y-8 animate-fadeIn">
@@ -6170,10 +6070,7 @@ export default function AdminDashboard() {
               </div>
             </div>
           )}
-        </div>
-      </main>
-
-      {/* MODAL: ADD / EDIT PLAN */}
+            {/* MODAL: ADD / EDIT PLAN */}
       {showPlanModal && (
         <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50">
           <div className="bg-white border border-slate-200 rounded-3xl w-full max-w-md p-8 shadow-2xl relative animate-scaleUp text-slate-800 max-h-[90vh] overflow-y-auto">
@@ -7590,6 +7487,6 @@ export default function AdminDashboard() {
           </div>
         </div>
       )}
-    </div>
+    </AdminShell>
   );
 }

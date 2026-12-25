@@ -1,53 +1,33 @@
+/**
+ * Blog Admin Auth Route
+ *
+ * Security changes from original:
+ *   - POST (password-based blog login) has been removed.
+ *     Blog management requires a standard admin account. Log in at /login.
+ *   - GET (session check) is retained — returns whether the current user
+ *     is authorized for blog management via verifyBlogAdmin().
+ *   - DELETE (logout) is retained — clears the blog_admin_token cookie.
+ */
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import {
-  verifyBlogAdmin,
-  createBlogAdminToken,
-  getBlogAdminPassword,
-  BLOG_ADMIN_COOKIE,
-} from "@/lib/blogAuth";
+import { verifyBlogAdmin, BLOG_ADMIN_COOKIE } from "@/lib/blogAuth";
 
-export async function POST(request) {
-  try {
-    const body = await request.json();
-    const { password } = body;
-
-    const expectedPassword = getBlogAdminPassword();
-
-    if (!password || password.trim() !== expectedPassword.trim()) {
-      return NextResponse.json(
-        { success: false, error: "Invalid admin password." },
-        { status: 401 }
-      );
-    }
-
-    // Password matched: issue secure token cookie
-    const token = createBlogAdminToken();
-    const cookieStore = await cookies();
-    cookieStore.set(BLOG_ADMIN_COOKIE, token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: 30 * 24 * 60 * 60, // 30 days
-      path: "/",
-    });
-
-    return NextResponse.json({
-      success: true,
-      message: "Admin authentication successful.",
-    });
-  } catch (error) {
-    console.error("Blog Admin Auth Error:", error);
-    return NextResponse.json(
-      { success: false, error: "Internal server error during authentication." },
-      { status: 500 }
-    );
-  }
+/** POST — Disabled: password-based blog login removed. */
+export async function POST() {
+  return NextResponse.json(
+    {
+      success: false,
+      error:
+        "Password-based blog admin login has been removed. Please log in with your admin account at /login.",
+    },
+    { status: 410 }
+  );
 }
 
-export async function GET(request) {
+/** GET — Session check: is the current user authorized to manage the blog? */
+export async function GET() {
   try {
-    const auth = await verifyBlogAdmin(request);
+    const auth = await verifyBlogAdmin();
     if (!auth) {
       return NextResponse.json({ authenticated: false }, { status: 200 });
     }
@@ -62,6 +42,7 @@ export async function GET(request) {
   }
 }
 
+/** DELETE — Logout: clear the blog_admin_token cookie. */
 export async function DELETE() {
   try {
     const cookieStore = await cookies();

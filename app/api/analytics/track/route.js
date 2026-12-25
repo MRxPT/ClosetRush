@@ -3,8 +3,19 @@ import dbConnect from "../../../../lib/db";
 import Analytics from "../../../../models/Analytics";
 import { cookies } from "next/headers";
 import crypto from "crypto";
+import { rateLimit, getClientIp, RATE_LIMITS } from "@/lib/rateLimiter";
 
 export async function POST(req) {
+  // Rate limit: 60 analytics events per 60 seconds per IP
+  // This prevents write-flooding the analytics collection while allowing
+  // legitimate browsing sessions to track normally.
+  const ip = getClientIp(req);
+  const rl = rateLimit(ip, "analytics", RATE_LIMITS.analytics);
+  if (!rl.allowed) {
+    // Silently accept (200) but do not write — avoids confusing the client
+    return NextResponse.json({ success: true });
+  }
+
   try {
     await dbConnect();
     let body = {};

@@ -35,6 +35,9 @@ export async function POST() {
     if (!activePlan || !activePlan.planName) {
       return NextResponse.json({ error: "No active plan to cancel." }, { status: 400 });
     }
+    if (activePlan.orderType === "BUY") {
+      return NextResponse.json({ error: "One-time purchases cannot be cancelled as rental subscriptions." }, { status: 400 });
+    }
 
     const refundAmount = activePlan.securityDeposit || 0;
     const planName = activePlan.planName;
@@ -58,6 +61,7 @@ export async function POST() {
     await Order.updateMany(
       {
         $or: [{ email: user.email }, { userId: user._id.toString() }],
+        orderType: { $ne: "BUY" },
         status: { $in: ["ACTIVE", "PENDING"] },
       },
       { $set: { status: "CANCELLED", endDate: new Date() } }

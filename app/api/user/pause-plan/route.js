@@ -37,6 +37,9 @@ export async function POST(request) {
     if (!user.selectedPlan || !user.selectedPlan.planName) {
       return NextResponse.json({ error: "No active plan found to pause." }, { status: 400 });
     }
+    if (user.selectedPlan.orderType === "BUY") {
+      return NextResponse.json({ error: "One-time purchases cannot be paused as rental subscriptions." }, { status: 400 });
+    }
 
     // Calculate resume date based on duration
     let daysToPause = 7; // default 1 week

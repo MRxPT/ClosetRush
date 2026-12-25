@@ -1,16 +1,26 @@
-import { Cormorant_Garamond, Plus_Jakarta_Sans, Geist_Mono, Outfit } from "next/font/google";
+import { Cormorant_Garamond, Instrument_Serif, Plus_Jakarta_Sans, Geist_Mono, Outfit } from "next/font/google";
 import "./globals.css";
-import Chatbot from "./components/Chatbot";
+// import Chatbot from "./components/Chatbot";
 import ScrollToTop from "./components/ScrollToTop";
 import Script from "next/script";
 import { Analytics } from "@vercel/analytics/next";
 import AnalyticsTracker from "./components/AnalyticsTracker";
 import ReferralTracker from "./components/ReferralTracker";
+import ShoppingRoot from "./components/shop/ShoppingRoot";
+import shopStyles from "./components/shop/shop.module.css";
 
 const cormorant = Cormorant_Garamond({
   variable: "--font-serif",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
+});
+
+/* Temporary commercial-safe substitute for PP Editorial New (SIL OFL) */
+const instrumentSerif = Instrument_Serif({
+  variable: "--font-instrument-serif",
+  subsets: ["latin"],
+  weight: ["400"],
+  style: ["normal", "italic"],
 });
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -87,16 +97,25 @@ export const metadata = {
 };
 
 export const viewport = {
-  themeColor: "#032026",
+  themeColor: "#48191D",
 };
 
 export default function RootLayout({ children }) {
   return (
     <html
       lang="en"
-      className={`${plusJakarta.variable} ${cormorant.variable} ${geistMono.variable} ${outfit.variable} min-h-screen antialiased`}
+      className={`${plusJakarta.variable} ${cormorant.variable} ${instrumentSerif.variable} ${geistMono.variable} ${outfit.variable} ${shopStyles.tokenScope} min-h-screen antialiased`}
       suppressHydrationWarning
     >
+      <head>
+        {/* Clash Display & General Sans — Indian Type Foundry (ITF Free Font License, free for commercial use) */}
+        <link rel="preconnect" href="https://api.fontshare.com" crossOrigin="anonymous" />
+        <link rel="preconnect" href="https://cdn.fontshare.com" crossOrigin="anonymous" />
+        <link
+          rel="stylesheet"
+          href="https://api.fontshare.com/v2/css?f[]=clash-display@500,600,700&f[]=general-sans@400,500,600,700&display=swap"
+        />
+      </head>
       <body className="min-h-screen flex flex-col" suppressHydrationWarning>
         <Script
           id="pwa-sw-registration"
@@ -131,8 +150,10 @@ export default function RootLayout({ children }) {
         />
         <ScrollToTop />
         <ReferralTracker />
-        {children}
-        <Chatbot />
+        <ShoppingRoot>
+          {children}
+        </ShoppingRoot>
+        {/* <Chatbot /> */}
         <Analytics />
         <AnalyticsTracker />
       </body>

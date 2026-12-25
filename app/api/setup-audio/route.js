@@ -1,33 +1,20 @@
+/**
+ * DISABLED — setup-audio
+ *
+ * This endpoint previously downloaded an MP3 from an external URL and wrote
+ * it to the server filesystem. This is unnecessary in production — static
+ * assets belong in the repository or a CDN, not downloaded at runtime.
+ *
+ * The audio file at public/sounds/relaxing-piano.mp3 is already present.
+ * No runtime download is needed.
+ *
+ * This file must remain disabled in all environments.
+ */
 import { NextResponse } from "next/server";
-import fs from "fs";
-import path from "path";
 
 export async function GET() {
-  try {
-    const targetDir = path.join(process.cwd(), "public", "sounds");
-    if (!fs.existsSync(targetDir)) {
-      fs.mkdirSync(targetDir, { recursive: true });
-    }
-
-    const targetFilePath = path.join(targetDir, "relaxing-piano.mp3");
-
-    // If file already exists and is larger than 100KB, skip download
-    if (fs.existsSync(targetFilePath) && fs.statSync(targetFilePath).size > 100000) {
-      return NextResponse.json({ success: true, message: "File already exists and is valid." });
-    }
-
-    const audioUrl = "https://www.no-copyright-music.com/wp-content/uploads/2021/09/OnAPianoCloud.mp3";
-    const response = await fetch(audioUrl);
-    if (!response.ok) {
-      throw new Error(`Failed to fetch audio: ${response.status} ${response.statusText}`);
-    }
-
-    const buffer = await response.arrayBuffer();
-    fs.writeFileSync(targetFilePath, Buffer.from(buffer));
-
-    return NextResponse.json({ success: true, message: "Audio downloaded successfully!" });
-  } catch (error) {
-    console.error("Audio download error:", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
-  }
+  return NextResponse.json(
+    { error: "This endpoint has been permanently disabled." },
+    { status: 410 }
+  );
 }

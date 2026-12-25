@@ -4,8 +4,19 @@ import bcrypt from "bcryptjs";
 import { signToken } from "@/lib/jwt";
 import dbConnect from "@/lib/db";
 import User from "@/models/User";
+import { rateLimit, getClientIp, RATE_LIMITS } from "@/lib/rateLimiter";
 
 export async function POST(request) {
+  // Rate limit: 5 login attempts per 60 seconds per IP
+  const ip = getClientIp(request);
+  const rl = rateLimit(ip, "login", RATE_LIMITS.login);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Too many login attempts. Please wait before trying again." },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSecs) } }
+    );
+  }
+
   try {
     await dbConnect();
     const { email, mobile, password } = await request.json();
@@ -45,6 +56,14 @@ export async function POST(request) {
       return NextResponse.json(
         { error: "Invalid credentials. Incorrect password." },
         { status: 400 }
+      );
+    }
+
+    // Block inactive accounts
+    if (user.status === "INACTIVE") {
+      return NextResponse.json(
+        { error: "This account has been disabled. Please contact support." },
+        { status: 403 }
       );
     }
 

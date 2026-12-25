@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import webpush from "web-push";
 import dbConnect from "../../../../lib/db";
 import User from "../../../../models/User";
+import { verifyAdmin } from "../../../../lib/adminAuth";
 
 const vapidPublicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
 const vapidPrivateKey = process.env.VAPID_PRIVATE_KEY;
@@ -19,6 +20,15 @@ if (vapidPublicKey && vapidPrivateKey) {
 }
 
 export async function POST(req) {
+  // Admin-only: broadcast push notifications
+  const admin = await verifyAdmin();
+  if (!admin) {
+    return NextResponse.json(
+      { error: "Unauthorized. Admin access required." },
+      { status: 401 }
+    );
+  }
+
   try {
     await dbConnect();
     const { title, message, url, image } = await req.json();

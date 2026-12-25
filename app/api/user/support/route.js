@@ -91,7 +91,11 @@ export async function GET() {
       return NextResponse.json({ error: "User not found." }, { status: 404 });
     }
 
-    const tickets = await SupportTicket.find({ userEmail: user.email }).sort({ createdAt: -1 });
+    const tickets = await SupportTicket.find({ userEmail: user.email })
+      .select("ticketId subject priority status createdAt updatedAt")
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .lean();
 
     return NextResponse.json({
       success: true,

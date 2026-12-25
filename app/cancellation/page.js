@@ -9,13 +9,13 @@ export const metadata = {
 
 export default function CancellationPage() {
   return (
-    <div className="min-h-screen bg-[#032026] text-[#FCFBF9] font-sans antialiased selection:bg-[#05D4B5] selection:text-white">
+    <div className="min-h-screen bg-[#48191D] text-[#F5EDE2] font-sans antialiased selection:bg-[#C9DDF0] selection:text-white">
       {/* Navigation Header */}
       <header className="max-w-[1380px] mx-auto px-6 sm:px-12 py-8 flex items-center justify-between border-b border-white/05">
-        <Link href="/" className="text-2xl font-serif font-bold text-[#05D4B5] tracking-[0.1em] uppercase">
+        <Link href="/" className="text-2xl font-serif font-bold text-[#C9DDF0] tracking-[0.1em] uppercase">
           ClosetRush
         </Link>
-        <Link href="/" className="text-2xs font-bold uppercase tracking-widest text-[#FCFBF9]/60 hover:text-white transition-colors border border-white/20 hover:border-white px-4 py-2 rounded-full">
+        <Link href="/" className="text-2xs font-bold uppercase tracking-widest text-[#F5EDE2]/60 hover:text-white transition-colors border border-white/20 hover:border-white px-4 py-2 rounded-full">
           Back to Home
         </Link>
       </header>
@@ -23,14 +23,14 @@ export default function CancellationPage() {
       {/* Content Container */}
       <main className="max-w-4xl mx-auto px-6 sm:px-12 py-20 space-y-12">
         <div className="space-y-4">
-          <span className="text-[10px] font-mono font-black uppercase tracking-widest text-[#05D4B5] bg-white/05 px-3 py-1 border border-white/10 rounded-full w-fit block">
+          <span className="text-[10px] font-mono font-black uppercase tracking-widest text-[#C9DDF0] bg-white/05 px-3 py-1 border border-white/10 rounded-full w-fit block">
             Billing & Flexibility
           </span>
           <h1 className="text-4xl sm:text-5xl font-serif font-bold text-white leading-tight">Cancellation & Refund Policy</h1>
-          <p className="text-xs text-[#FCFBF9]/50 font-medium">Last updated: July 14, 2026</p>
+          <p className="text-xs text-[#F5EDE2]/50 font-medium">Last updated: July 14, 2026</p>
         </div>
 
-        <div className="prose prose-invert max-w-none text-xs sm:text-sm text-[#FCFBF9]/80 leading-relaxed space-y-8">
+        <div className="prose prose-invert max-w-none text-xs sm:text-sm text-[#F5EDE2]/80 leading-relaxed space-y-8">
           <p>
             ClosetRush is designed around convenience and flexibility. We don't lock you into long contracts, and you can change your subscription setup at any time. Below are the terms governing cancellation, pausing, and deposit refunds.
           </p>

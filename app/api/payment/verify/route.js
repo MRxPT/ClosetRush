@@ -53,7 +53,14 @@ export async function POST(request) {
     hmac.update(razorpay_order_id + "|" + razorpay_payment_id);
     const generated_signature = hmac.digest("hex");
 
-    if (generated_signature !== razorpay_signature) {
+    const expectedSignature = Buffer.from(generated_signature, "hex");
+    const suppliedSignature = typeof razorpay_signature === "string" && /^[a-f0-9]{64}$/i.test(razorpay_signature)
+      ? Buffer.from(razorpay_signature, "hex")
+      : Buffer.alloc(0);
+    if (
+      suppliedSignature.length !== expectedSignature.length ||
+      !crypto.timingSafeEqual(suppliedSignature, expectedSignature)
+    ) {
       return NextResponse.json({ error: "Payment verification failed: Signature mismatch." }, { status: 400 });
     }
 
@@ -164,21 +171,35 @@ export async function POST(request) {
     const expectedAmountInPaise = Math.round(computedTotalPrice * 100);
 
     // Verify exact payment amount matches required computed total
-    if (!rzpOrder || Math.abs(rzpOrder.amount - expectedAmountInPaise) > 100) {
+    if (
+      !rzpOrder ||
+      rzpOrder.id !== razorpay_order_id ||
+      !Number.isSafeInteger(rzpOrder.amount) ||
+      rzpOrder.amount !== expectedAmountInPaise
+    ) {
       return NextResponse.json({
-        error: `Payment amount mismatch: Billed amount is ₹${computedTotalPrice}, but Razorpay order was created for ₹${(rzpOrder?.amount || 0) / 100}. Transaction rejected.`
+        error: "Payment amount or order does not match the calculated order total."
       }, { status: 400 });
     }
 
-    if (!rzpPayment || Math.abs(rzpPayment.amount - expectedAmountInPaise) > 100) {
+    if (
+      !rzpPayment ||
+      rzpPayment.order_id !== razorpay_order_id ||
+      !Number.isSafeInteger(rzpPayment.amount) ||
+      rzpPayment.amount !== expectedAmountInPaise
+    ) {
       return NextResponse.json({
-        error: `Payment amount mismatch: Billed amount is ₹${computedTotalPrice}, but actual paid amount on Razorpay was ₹${(rzpPayment?.amount || 0) / 100}. Transaction rejected.`
+        error: "Payment amount or order does not match the calculated order total."
       }, { status: 400 });
     }
 
-    if (rzpPayment.status !== "captured" && rzpPayment.status !== "authorized") {
+    if (rzpOrder.currency !== "INR" || rzpPayment.currency !== "INR") {
+      return NextResponse.json({ error: "Only INR payments are accepted." }, { status: 400 });
+    }
+
+    if (rzpPayment.status !== "captured") {
       return NextResponse.json({
-        error: `Payment verification failed: Razorpay payment status is '${rzpPayment?.status}'.`
+        error: `Payment is not captured (status: ${rzpPayment?.status || "unknown"}).`
       }, { status: 400 });
     }
 
@@ -201,9 +222,10 @@ export async function POST(request) {
       }
     }
 
-    const updateFields = {
-      hasPaidDeposit: alreadyPaidDeposit || computedDeposit > 0,
-      selectedPlan: {
+    const updateFields = {};
+    if (orderType === "RENT") {
+      updateFields.hasPaidDeposit = alreadyPaidDeposit || computedDeposit > 0;
+      updateFields.selectedPlan = {
         bedType,
         planName,
         price: Number(price),
@@ -222,8 +244,8 @@ export async function POST(request) {
         discount: calculatedDiscount,
         orderType: orderType || "RENT",
         itemTier: itemTier || "BASIC"
-      }
-    };
+      };
+    }
 
     if (address) {
       updateFields.address = address;
@@ -238,14 +260,19 @@ export async function POST(request) {
       { new: true }
     ).select("-password");
 
-    // Cancel existing active/pending orders for this user
-    await Order.updateMany(
-      {
-        userId: decoded.userId,
-        status: { $in: ["ACTIVE", "PENDING"] },
-      },
-      { $set: { status: "CANCELLED", endDate: new Date() } }
-    );
+    // Cancel existing active/pending RENT subscriptions only.
+    // BUY orders (direct-sale purchases) are NEVER cancelled here.
+    // This preserves historical purchase orders when a customer renews or upgrades a rental.
+    if (orderType === "RENT") {
+      await Order.updateMany(
+        {
+          userId:    decoded.userId.toString(),
+          orderType: "RENT",
+          status:    { $in: ["ACTIVE", "PENDING"] },
+        },
+        { $set: { status: "CANCELLED", endDate: new Date() } }
+      );
+    }
 
 
     // Generate bundleOrderId
@@ -307,6 +334,7 @@ export async function POST(request) {
       endDate,
       deliveryAddress: updatedUser.address || "—",
       razorpayPaymentId: razorpay_payment_id,
+      razorpayOrderId:   razorpay_order_id,
       referredByCode: orderReferredByCode || undefined,
       partnerLinkId: orderPartnerLinkId || undefined,
     };

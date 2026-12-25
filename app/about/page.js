@@ -197,7 +197,7 @@ export default function AboutPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#FCFBF9] text-[#0D1518] font-sans antialiased flex flex-col justify-between" id="about-page">
+    <div className="min-h-screen bg-[#F5EDE2] text-[#48191D] font-sans antialiased flex flex-col justify-between" id="about-page">
       {/* Navigation */}
       <Navbar user={user} loading={loading} handleLogout={handleLogout} />
 
@@ -207,20 +207,20 @@ export default function AboutPage() {
         {/* ========================================================================= */}
         {/* SECTION 1 [DARK NAVY]: HERO STORY ORIGIN */}
         {/* ========================================================================= */}
-        <section className="relative w-full bg-[#032026] text-white py-12 md:py-24 overflow-hidden border-b border-white/5">
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-[#05D4B5]/5 rounded-full blur-[150px] pointer-events-none" />
+        <section className="relative w-full bg-[#48191D] text-white py-12 md:py-24 overflow-hidden border-b border-white/5">
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-[#C9DDF0]/5 rounded-full blur-[150px] pointer-events-none" />
           
           <div className="relative z-10 max-w-[1380px] mx-auto px-5 sm:px-12 text-center space-y-4 sm:space-y-8">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 sm:px-5 sm:py-2 rounded-full bg-[#05D4B5]/10 border border-[#05D4B5]/20 shadow-[0_0_20px_rgba(5,212,181,0.15)] gsap-about-hero">
-              <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#05D4B5]" />
-              <span className="text-[10px] sm:text-xs font-mono font-black uppercase tracking-[0.25em] text-[#05D4B5]">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 sm:px-5 sm:py-2 rounded-full bg-[#C9DDF0]/10 border border-[#C9DDF0]/20 shadow-[0_0_20px_rgba(5,212,181,0.15)] gsap-about-hero">
+              <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#C9DDF0]" />
+              <span className="text-[10px] sm:text-xs font-mono font-black uppercase tracking-[0.25em] text-[#C9DDF0]">
                 Our Origin Story & Vision
               </span>
             </div>
 
             <h1 className="text-3xl sm:text-7xl font-serif font-bold text-white tracking-tight leading-tight gsap-about-hero max-w-5xl mx-auto">
               It started with <br className="hidden sm:block" />
-              <span className="bg-gradient-to-r from-[#05D4B5] via-[#80ffea] to-white bg-clip-text text-transparent italic font-normal">
+              <span className="bg-gradient-to-r from-[#C9DDF0] via-[#A3BED8] to-white bg-clip-text text-transparent italic font-normal">
                 one common problem: Acne.
               </span>
             </h1>
@@ -234,7 +234,7 @@ export default function AboutPage() {
         {/* ========================================================================= */}
         {/* SECTION 2 [LIGHT ALABASTER]: INTERACTIVE DERMATOLOGIST REVELATION */}
         {/* ========================================================================= */}
-        <section className="py-12 sm:py-24 bg-[#FCFBF9] text-[#0D1518] border-b border-[#032026]/10 relative overflow-hidden">
+        <section className="py-12 sm:py-24 bg-[#F5EDE2] text-[#48191D] border-b border-[#48191D]/10 relative overflow-hidden">
           <div className="max-w-[1380px] mx-auto px-5 sm:px-12 relative z-10 space-y-8 sm:space-y-16">
             
             {/* Story Split Grid */}
@@ -242,32 +242,32 @@ export default function AboutPage() {
               
               {/* Left Column: The Dermatologist Conversation */}
               <div className="lg:col-span-7 space-y-4 sm:space-y-8">
-                <span className="text-[10px] sm:text-xs font-mono font-black uppercase tracking-[0.2em] text-[#032026] bg-[#032026]/5 px-3 py-1 rounded-full border border-[#032026]/10 inline-block">
+                <span className="text-[10px] sm:text-xs font-mono font-black uppercase tracking-[0.2em] text-[#48191D] bg-[#48191D]/5 px-3 py-1 rounded-full border border-[#48191D]/10 inline-block">
                   01. The Doctor's Question
                 </span>
-                <h2 className="font-serif text-2xl sm:text-5xl font-medium text-[#032026] leading-tight">
+                <h2 className="font-serif text-2xl sm:text-5xl font-medium text-[#48191D] leading-tight">
                   “A clean-looking bedsheet isn't always a hygienic bedsheet.”
                 </h2>
                 
-                <div className="border-l-[3px] border-[#032026] pl-4 sm:pl-6 space-y-3 sm:space-y-5">
+                <div className="border-l-[3px] border-[#48191D] pl-4 sm:pl-6 space-y-3 sm:space-y-5">
                   <p className="text-xs sm:text-lg text-gray-700 leading-relaxed font-light">
                     Like most people experiencing sudden skin breakouts, I blamed skincare products, diet, stress—everything except my bedsheet.
                   </p>
                   <p className="text-xs sm:text-lg text-gray-700 leading-relaxed font-light">
-                    When the dermatologist asked how often I change my bedsheet, I confidently replied, <span className="italic font-serif text-[#032026] font-bold">“It's clean.”</span>
+                    When the dermatologist asked how often I change my bedsheet, I confidently replied, <span className="italic font-serif text-[#48191D] font-bold">“It's clean.”</span>
                   </p>
                   <p className="text-xs sm:text-lg text-gray-700 leading-relaxed font-light">
-                    The doctor smiled and explained that a bedsheet can look spotless on the surface while carrying microscopic bacteria underneath. That single lightbulb moment raised the question: <strong className="text-[#032026] font-semibold">What's the difference between clean and hygienic?</strong>
+                    The doctor smiled and explained that a bedsheet can look spotless on the surface while carrying microscopic bacteria underneath. That single lightbulb moment raised the question: <strong className="text-[#48191D] font-semibold">What's the difference between clean and hygienic?</strong>
                   </p>
                 </div>
               </div>
 
               {/* Right Column: Interactive Clean vs Hygienic Card */}
               <div className="lg:col-span-5 space-y-4 sm:space-y-6">
-                <div className="bg-white border border-[#032026]/10 p-5 sm:p-8 rounded-2xl sm:rounded-[32px] shadow-2xl space-y-4 sm:space-y-6">
+                <div className="bg-white border border-[#48191D]/10 p-5 sm:p-8 rounded-2xl sm:rounded-[32px] shadow-2xl space-y-4 sm:space-y-6">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] sm:text-xs font-mono font-bold uppercase tracking-widest text-[#032026]">Interactive View</span>
-                    <span className="text-[9px] sm:text-[10px] bg-[#032026]/5 text-[#032026] border border-[#032026]/15 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full font-mono font-bold uppercase">Click tab to compare</span>
+                    <span className="text-[10px] sm:text-xs font-mono font-bold uppercase tracking-widest text-[#48191D]">Interactive View</span>
+                    <span className="text-[9px] sm:text-[10px] bg-[#48191D]/5 text-[#48191D] border border-[#48191D]/15 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full font-mono font-bold uppercase">Click tab to compare</span>
                   </div>
 
                   {/* Toggle Pills */}
@@ -277,8 +277,8 @@ export default function AboutPage() {
                       onClick={() => setHygieneView("clean")}
                       className={`py-2 sm:py-3 text-[10px] sm:text-xs font-extrabold uppercase tracking-widest rounded-lg sm:rounded-xl transition-all duration-300 flex items-center justify-center gap-1.5 cursor-pointer ${
                         hygieneView === "clean" 
-                          ? "bg-amber-500 text-white shadow-md border border-amber-600" 
-                          : "text-gray-500 hover:text-[#032026]"
+                          ? "bg-[#C9DDF0] text-[#48191D] shadow-md border border-[#A3BED8]" 
+                          : "text-gray-500 hover:text-[#48191D]"
                       }`}
                     >
                       <Eye className="w-3.5 h-3.5" /> Clean (Visible)
@@ -288,27 +288,27 @@ export default function AboutPage() {
                       onClick={() => setHygieneView("hygienic")}
                       className={`py-2 sm:py-3 text-[10px] sm:text-xs font-extrabold uppercase tracking-widest rounded-lg sm:rounded-xl transition-all duration-300 flex items-center justify-center gap-1.5 cursor-pointer ${
                         hygieneView === "hygienic" 
-                          ? "bg-[#032026] text-[#05D4B5] shadow-lg shadow-[#032026]/20 scale-105" 
-                          : "text-gray-500 hover:text-[#032026]"
+                          ? "bg-[#48191D] text-[#C9DDF0] shadow-lg shadow-[#48191D]/20 scale-105" 
+                          : "text-gray-500 hover:text-[#48191D]"
                       }`}
                     >
-                      <ShieldCheck className="w-3.5 h-3.5 text-[#05D4B5]" /> Hygienic (Science)
+                      <ShieldCheck className="w-3.5 h-3.5 text-[#C9DDF0]" /> Hygienic (Science)
                     </button>
                   </div>
 
                   {/* Dynamic Interactive Card Output */}
                   {hygieneView === "clean" ? (
-                    <div className="p-4 sm:p-6 bg-amber-50 border border-amber-200 rounded-xl sm:rounded-2xl space-y-3 sm:space-y-4 animate-fade-in text-amber-950">
-                      <div className="flex items-center gap-2 text-amber-700 font-bold text-[10px] sm:text-xs uppercase tracking-widest">
+                    <div className="p-4 sm:p-6 bg-[#F5EDE2] border border-[#48191D]/15 rounded-xl sm:rounded-2xl space-y-3 sm:space-y-4 animate-fade-in text-[#48191D]">
+                      <div className="flex items-center gap-2 text-[#48191D] font-bold text-[10px] sm:text-xs uppercase tracking-widest">
                         <Eye className="w-3.5 h-3.5" /> What We See (Surface Level)
                       </div>
-                      <ul className="space-y-2 sm:space-y-3 text-xs sm:text-sm text-amber-900 font-light">
+                      <ul className="space-y-2 sm:space-y-3 text-xs sm:text-sm text-[#48191D] font-light">
                         <li className="flex items-center gap-2">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                          <CheckCircle2 className="w-3.5 h-3.5 text-[#48191D] shrink-0" />
                           <span>Appears white and un-stained</span>
                         </li>
                         <li className="flex items-center gap-2">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                          <CheckCircle2 className="w-3.5 h-3.5 text-[#48191D] shrink-0" />
                           <span>Smells fresh from detergent perfume</span>
                         </li>
                         <li className="flex items-center gap-2 text-rose-700 font-medium">
@@ -318,21 +318,21 @@ export default function AboutPage() {
                       </ul>
                     </div>
                   ) : (
-                    <div className="p-4 sm:p-6 bg-teal-50 border border-teal-200 rounded-xl sm:rounded-2xl space-y-3 sm:space-y-4 animate-fade-in text-teal-950">
-                      <div className="flex items-center gap-2 text-teal-800 font-bold text-[10px] sm:text-xs uppercase tracking-widest">
-                        <ShieldCheck className="w-3.5 h-3.5 text-[#05D4B5]" /> What We Don't See (Microbial Level)
+                    <div className="p-4 sm:p-6 bg-[#F5EDE2] border border-[#48191D]/15 rounded-xl sm:rounded-2xl space-y-3 sm:space-y-4 animate-fade-in text-[#48191D]">
+                      <div className="flex items-center gap-2 text-[#48191D] font-bold text-[10px] sm:text-xs uppercase tracking-widest">
+                        <ShieldCheck className="w-3.5 h-3.5 text-[#C9DDF0]" /> What We Don't See (Microbial Level)
                       </div>
-                      <ul className="space-y-2 sm:space-y-3 text-xs sm:text-sm text-teal-900 font-light">
+                      <ul className="space-y-2 sm:space-y-3 text-xs sm:text-sm text-[#48191D] font-light">
                         <li className="flex items-center gap-2">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-[#05D4B5] shrink-0" />
+                          <CheckCircle2 className="w-3.5 h-3.5 text-[#C9DDF0] shrink-0" />
                           <span>60°C Hot-water washed to dissolve cosmetics</span>
                         </li>
                         <li className="flex items-center gap-2">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-[#05D4B5] shrink-0" />
+                          <CheckCircle2 className="w-3.5 h-3.5 text-[#C9DDF0] shrink-0" />
                           <span>Sterilized via UV-C light fields (99.9% sterile)</span>
                         </li>
-                        <li className="flex items-center gap-2 text-teal-800 font-semibold">
-                          <Sparkles className="w-3.5 h-3.5 text-[#05D4B5] shrink-0" />
+                        <li className="flex items-center gap-2 text-[#48191D] font-semibold">
+                          <Sparkles className="w-3.5 h-3.5 text-[#C9DDF0] shrink-0" />
                           <span>Zero allergens, dust mites, or skin irritation triggers</span>
                         </li>
                       </ul>
@@ -355,11 +355,11 @@ export default function AboutPage() {
         {/* ========================================================================= */}
         {/* SECTION 3 [DARK NAVY]: RESEARCH & INSIGHTS (Science Behind Sleep) */}
         {/* ========================================================================= */}
-        <section className="py-12 sm:py-28 bg-[#032026] text-white border-b border-white/5 relative">
+        <section className="py-12 sm:py-28 bg-[#48191D] text-white border-b border-white/5 relative">
           <div className="max-w-[1380px] mx-auto px-5 sm:px-12 space-y-8 sm:space-y-16">
             
             <div className="text-center max-w-3xl mx-auto space-y-2 sm:space-y-4">
-              <span className="text-[10px] sm:text-xs font-mono font-black uppercase tracking-[0.25em] text-[#05D4B5]">
+              <span className="text-[10px] sm:text-xs font-mono font-black uppercase tracking-[0.25em] text-[#C9DDF0]">
                 02. Research & Insights
               </span>
               <h2 className="font-serif text-2xl sm:text-5xl font-medium text-white leading-tight">
@@ -381,18 +381,18 @@ export default function AboutPage() {
                     onClick={() => setActiveInsight(idx)}
                     className={`p-4 sm:p-8 rounded-2xl sm:rounded-[32px] border transition-all duration-300 cursor-pointer flex flex-col justify-between space-y-3 sm:space-y-6 ${
                       isSelected
-                        ? "bg-gradient-to-b from-[#05D4B5]/15 to-white/5 border-[#05D4B5]/40 shadow-xl shadow-[#05D4B5]/10 scale-[1.02]"
+                        ? "bg-gradient-to-b from-[#C9DDF0]/15 to-white/5 border-[#C9DDF0]/40 shadow-xl shadow-[#C9DDF0]/10 scale-[1.02]"
                         : "bg-white/5 border-white/10 hover:border-white/20 hover:bg-white/10"
                     }`}
                   >
                     <div className="space-y-3">
                       <div className={`w-10 h-10 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl flex items-center justify-center transition-all ${
-                        isSelected ? "bg-[#05D4B5] text-[#032026] shadow-md" : "bg-white/10 text-[#05D4B5]"
+                        isSelected ? "bg-[#C9DDF0] text-[#48191D] shadow-md" : "bg-white/10 text-[#C9DDF0]"
                       }`}>
                         <IconComp className="w-5 h-5 sm:w-7 sm:h-7" />
                       </div>
 
-                      <span className="text-[9px] font-mono font-bold uppercase tracking-widest text-[#05D4B5] bg-[#05D4B5]/10 px-2 py-0.5 rounded-full border border-[#05D4B5]/20 inline-block">
+                      <span className="text-[9px] font-mono font-bold uppercase tracking-widest text-[#C9DDF0] bg-[#C9DDF0]/10 px-2 py-0.5 rounded-full border border-[#C9DDF0]/20 inline-block">
                         {insight.badge}
                       </span>
 
@@ -418,8 +418,8 @@ export default function AboutPage() {
             <div className="pt-8 sm:pt-16 space-y-6 sm:space-y-12 border-t border-white/10">
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-2 sm:gap-4">
                 <div className="space-y-1 sm:space-y-2">
-                  <span className="text-[10px] sm:text-xs font-mono font-bold text-[#05D4B5] uppercase tracking-widest flex items-center gap-1.5">
-                    <BookOpen className="w-3.5 h-3.5 text-[#05D4B5]" /> Verified Clinical Citations
+                  <span className="text-[10px] sm:text-xs font-mono font-bold text-[#C9DDF0] uppercase tracking-widest flex items-center gap-1.5">
+                    <BookOpen className="w-3.5 h-3.5 text-[#C9DDF0]" /> Verified Clinical Citations
                   </span>
                   <h3 className="font-serif text-xl sm:text-4xl text-white font-bold">
                     Peer-Reviewed Medical Research
@@ -434,17 +434,17 @@ export default function AboutPage() {
                 {researchPapers.map((paper, idx) => (
                   <div
                     key={idx}
-                    className="bg-white/5 border border-white/10 p-4 sm:p-8 rounded-2xl sm:rounded-[32px] space-y-3 sm:space-y-6 hover:border-[#05D4B5]/40 transition-all duration-300 flex flex-col justify-between group"
+                    className="bg-white/5 border border-white/10 p-4 sm:p-8 rounded-2xl sm:rounded-[32px] space-y-3 sm:space-y-6 hover:border-[#C9DDF0]/40 transition-all duration-300 flex flex-col justify-between group"
                   >
                     <div className="space-y-2 sm:space-y-4">
                       <div className="flex items-center justify-between gap-1">
-                        <span className="text-[8px] sm:text-[10px] font-mono font-bold uppercase tracking-widest text-[#05D4B5] bg-[#05D4B5]/10 px-2 py-0.5 rounded-full border border-[#05D4B5]/20 truncate">
+                        <span className="text-[8px] sm:text-[10px] font-mono font-bold uppercase tracking-widest text-[#C9DDF0] bg-[#C9DDF0]/10 px-2 py-0.5 rounded-full border border-[#C9DDF0]/20 truncate">
                           {paper.category}
                         </span>
                         <span className="text-[8px] sm:text-[10px] font-mono text-gray-400 font-bold shrink-0">{paper.pmid}</span>
                       </div>
 
-                      <h4 className="font-serif text-xs sm:text-xl font-bold text-white group-hover:text-[#05D4B5] transition-colors leading-snug">
+                      <h4 className="font-serif text-xs sm:text-xl font-bold text-white group-hover:text-[#C9DDF0] transition-colors leading-snug">
                         {paper.title}
                       </h4>
 
@@ -453,7 +453,7 @@ export default function AboutPage() {
                       </p>
 
                       <p className="text-[10px] sm:text-sm text-gray-300 font-light leading-relaxed bg-black/30 p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-white/5">
-                        <strong className="text-[#05D4B5] font-bold block mb-0.5">Key Finding:</strong>
+                        <strong className="text-[#C9DDF0] font-bold block mb-0.5">Key Finding:</strong>
                         {paper.finding}
                       </p>
                     </div>
@@ -463,10 +463,10 @@ export default function AboutPage() {
                         href={paper.link}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-[10px] sm:text-xs font-mono font-bold uppercase tracking-widest text-[#05D4B5] hover:text-white transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1 text-[10px] sm:text-xs font-mono font-bold uppercase tracking-widest text-[#C9DDF0] hover:text-white transition-colors cursor-pointer"
                       >
                         <span>Paper Link</span>
-                        <ExternalLink className="w-3 h-3 text-[#05D4B5]" />
+                        <ExternalLink className="w-3 h-3 text-[#C9DDF0]" />
                       </a>
                     </div>
                   </div>
@@ -480,14 +480,14 @@ export default function AboutPage() {
         {/* ========================================================================= */}
         {/* SECTION 4 [LIGHT ALABASTER]: REAL WORLD FRICTION (Target Personas) */}
         {/* ========================================================================= */}
-        <section className="py-12 sm:py-24 bg-[#FCFBF9] text-[#0D1518] border-b border-[#032026]/10 relative">
+        <section className="py-12 sm:py-24 bg-[#F5EDE2] text-[#48191D] border-b border-[#48191D]/10 relative">
           <div className="max-w-[1380px] mx-auto px-5 sm:px-12 space-y-8 sm:space-y-16">
             
             <div className="text-center max-w-3xl mx-auto space-y-2 sm:space-y-4">
               <span className="text-[10px] sm:text-xs font-mono font-black uppercase tracking-[0.2em] text-gray-500">
                 03. Real World Friction
               </span>
-              <h2 className="font-serif text-2xl sm:text-5xl font-medium text-[#032026] leading-tight">
+              <h2 className="font-serif text-2xl sm:text-5xl font-medium text-[#48191D] leading-tight">
                 “Everyone wanted fresh sheets. Very few had time.”
               </h2>
               <p className="text-gray-600 text-xs sm:text-base font-light leading-relaxed">
@@ -506,24 +506,24 @@ export default function AboutPage() {
                     onClick={() => setSelectedPersona(idx)}
                     className={`p-4 sm:p-8 rounded-2xl sm:rounded-[32px] border transition-all duration-300 cursor-pointer space-y-3 sm:space-y-6 flex flex-col justify-between ${
                       isActive
-                        ? "bg-teal-50/80 border-2 border-[#05D4B5] shadow-xl shadow-teal-500/10 text-[#032026]"
-                        : "bg-white border-[#032026]/10 text-[#032026] hover:border-[#05D4B5] shadow-sm"
+                        ? "bg-[#F5EDE2]/80 border-2 border-[#C9DDF0] shadow-xl shadow-[#C9DDF0]/10 text-[#48191D]"
+                        : "bg-white border-[#48191D]/10 text-[#48191D] hover:border-[#C9DDF0] shadow-sm"
                     }`}
                   >
                     <div className="space-y-2 sm:space-y-4">
-                      <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-[#032026] text-[#05D4B5] flex items-center justify-center shadow-md">
+                      <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-[#48191D] text-[#C9DDF0] flex items-center justify-center shadow-md">
                         <IconC className="w-4 h-4 sm:w-6 sm:h-6" />
                       </div>
-                      <h3 className="font-serif text-sm sm:text-2xl font-bold text-[#032026]">{p.role}</h3>
+                      <h3 className="font-serif text-sm sm:text-2xl font-bold text-[#48191D]">{p.role}</h3>
                       <p className="text-[11px] sm:text-xs text-gray-600 leading-relaxed font-light">
                         <strong className="text-rose-600 block mb-0.5 font-bold">Friction:</strong>
                         {p.problem}
                       </p>
                     </div>
 
-                    <div className="p-2.5 sm:p-4 bg-[#032026]/5 border border-[#032026]/10 rounded-xl sm:rounded-2xl space-y-0.5">
-                      <span className="text-[8px] sm:text-[9px] font-mono font-bold text-[#032026] uppercase tracking-widest block">ClosetRush Fix</span>
-                      <p className="text-[11px] sm:text-xs text-[#032026] font-semibold">{p.solution}</p>
+                    <div className="p-2.5 sm:p-4 bg-[#48191D]/5 border border-[#48191D]/10 rounded-xl sm:rounded-2xl space-y-0.5">
+                      <span className="text-[8px] sm:text-[9px] font-mono font-bold text-[#48191D] uppercase tracking-widest block">ClosetRush Fix</span>
+                      <p className="text-[11px] sm:text-xs text-[#48191D] font-semibold">{p.solution}</p>
                     </div>
                   </div>
                 );
@@ -531,9 +531,9 @@ export default function AboutPage() {
             </div>
 
             {/* Crucial Insight Highlight Box */}
-            <div className="p-5 sm:p-12 bg-gradient-to-r from-teal-50 via-[#05D4B5]/15 to-teal-50 border border-teal-200 rounded-2xl sm:rounded-[32px] text-center max-w-4xl mx-auto space-y-2 sm:space-y-4 backdrop-blur-xl shadow-sm">
-              <span className="text-[10px] sm:text-xs font-mono font-bold text-[#032026] uppercase tracking-widest">The Core Realization</span>
-              <h3 className="font-serif text-lg sm:text-4xl text-[#032026] font-medium italic">
+            <div className="p-5 sm:p-12 bg-gradient-to-r from-[#F5EDE2] via-[#C9DDF0]/15 to-[#F5EDE2] border border-[#48191D]/12 rounded-2xl sm:rounded-[32px] text-center max-w-4xl mx-auto space-y-2 sm:space-y-4 backdrop-blur-xl shadow-sm">
+              <span className="text-[10px] sm:text-xs font-mono font-bold text-[#48191D] uppercase tracking-widest">The Core Realization</span>
+              <h3 className="font-serif text-lg sm:text-4xl text-[#48191D] font-medium italic">
                 “The problem wasn't awareness. The problem was convenience.”
               </h3>
             </div>
@@ -544,10 +544,10 @@ export default function AboutPage() {
         {/* ========================================================================= */}
         {/* SECTION 5 [DARK NAVY]: WHY CLOSETRUSH EXISTS (The Solution) */}
         {/* ========================================================================= */}
-        <section className="py-12 sm:py-28 bg-[#032026] text-white border-b border-white/5 relative">
+        <section className="py-12 sm:py-28 bg-[#48191D] text-white border-b border-white/5 relative">
           <div className="max-w-[1380px] mx-auto px-5 sm:px-12 space-y-8 sm:space-y-16">
             <div className="text-center max-w-3xl mx-auto space-y-2 sm:space-y-4">
-              <span className="text-[10px] sm:text-xs font-mono font-black uppercase tracking-[0.2em] text-[#05D4B5]">
+              <span className="text-[10px] sm:text-xs font-mono font-black uppercase tracking-[0.2em] text-[#C9DDF0]">
                 04. The Solution
               </span>
               <h2 className="font-serif text-2xl sm:text-5xl font-medium text-white leading-tight">
@@ -559,8 +559,8 @@ export default function AboutPage() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-8">
-              <div className="bg-white/5 border border-white/10 p-5 sm:p-8 rounded-2xl sm:rounded-[32px] space-y-3 sm:space-y-6 hover:border-[#05D4B5]/30 transition-all duration-300">
-                <div className="w-10 h-10 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-teal-500/10 border border-teal-500/20 text-[#05D4B5] flex items-center justify-center">
+              <div className="bg-white/5 border border-white/10 p-5 sm:p-8 rounded-2xl sm:rounded-[32px] space-y-3 sm:space-y-6 hover:border-[#C9DDF0]/30 transition-all duration-300">
+                <div className="w-10 h-10 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-[#C9DDF0]/20 border border-[#C9DDF0]/40 text-[#C9DDF0] flex items-center justify-center">
                   <Thermometer className="w-5 h-5 sm:w-7 sm:h-7" />
                 </div>
                 <h3 className="font-serif text-lg sm:text-2xl font-bold text-white">Clinical Sanitization</h3>
@@ -569,8 +569,8 @@ export default function AboutPage() {
                 </p>
               </div>
 
-              <div className="bg-white/5 border border-white/10 p-5 sm:p-8 rounded-2xl sm:rounded-[32px] space-y-3 sm:space-y-6 hover:border-[#05D4B5]/30 transition-all duration-300">
-                <div className="w-10 h-10 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-teal-500/10 border border-teal-500/20 text-[#05D4B5] flex items-center justify-center">
+              <div className="bg-white/5 border border-white/10 p-5 sm:p-8 rounded-2xl sm:rounded-[32px] space-y-3 sm:space-y-6 hover:border-[#C9DDF0]/30 transition-all duration-300">
+                <div className="w-10 h-10 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-[#C9DDF0]/20 border border-[#C9DDF0]/40 text-[#C9DDF0] flex items-center justify-center">
                   <Truck className="w-5 h-5 sm:w-7 sm:h-7" />
                 </div>
                 <h3 className="font-serif text-lg sm:text-2xl font-bold text-white">Doorstep Swap Loops</h3>
@@ -579,8 +579,8 @@ export default function AboutPage() {
                 </p>
               </div>
 
-              <div className="bg-white/5 border border-white/10 p-5 sm:p-8 rounded-2xl sm:rounded-[32px] space-y-3 sm:space-y-6 hover:border-[#05D4B5]/30 transition-all duration-300">
-                <div className="w-10 h-10 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-teal-500/10 border border-teal-500/20 text-[#05D4B5] flex items-center justify-center">
+              <div className="bg-white/5 border border-white/10 p-5 sm:p-8 rounded-2xl sm:rounded-[32px] space-y-3 sm:space-y-6 hover:border-[#C9DDF0]/30 transition-all duration-300">
+                <div className="w-10 h-10 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-[#C9DDF0]/20 border border-[#C9DDF0]/40 text-[#C9DDF0] flex items-center justify-center">
                   <Smile className="w-5 h-5 sm:w-7 sm:h-7" />
                 </div>
                 <h3 className="font-serif text-lg sm:text-2xl font-bold text-white">Zero Laundry Hassle</h3>
@@ -595,16 +595,16 @@ export default function AboutPage() {
         {/* ========================================================================= */}
         {/* SECTION 6 [LIGHT ALABASTER]: MISSION & VISION CARDS */}
         {/* ========================================================================= */}
-        <section className="py-12 sm:py-24 bg-[#FCFBF9] text-[#0D1518] border-b border-[#032026]/10">
+        <section className="py-12 sm:py-24 bg-[#F5EDE2] text-[#48191D] border-b border-[#48191D]/10">
           <div className="max-w-[1380px] mx-auto px-5 sm:px-12 grid grid-cols-2 gap-3 sm:gap-8">
             
             {/* Mission Card */}
-            <div className="bg-white border border-[#032026]/10 p-5 sm:p-12 rounded-2xl sm:rounded-[36px] shadow-xl space-y-3 sm:space-y-6 hover:border-[#05D4B5] transition-colors duration-300">
-              <div className="w-10 h-10 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-[#032026] text-[#05D4B5] flex items-center justify-center font-bold shadow-md">
+            <div className="bg-white border border-[#48191D]/10 p-5 sm:p-12 rounded-2xl sm:rounded-[36px] shadow-xl space-y-3 sm:space-y-6 hover:border-[#C9DDF0] transition-colors duration-300">
+              <div className="w-10 h-10 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-[#48191D] text-[#C9DDF0] flex items-center justify-center font-bold shadow-md">
                 <Award className="w-5 h-5 sm:w-7 sm:h-7" />
               </div>
-              <span className="text-[9px] sm:text-xs font-mono font-extrabold uppercase tracking-widest text-[#032026] block">Our Mission</span>
-              <h3 className="font-serif text-sm sm:text-3xl font-bold text-[#032026] leading-tight">
+              <span className="text-[9px] sm:text-xs font-mono font-extrabold uppercase tracking-widest text-[#48191D] block">Our Mission</span>
+              <h3 className="font-serif text-sm sm:text-3xl font-bold text-[#48191D] leading-tight">
                 Simple, Affordable, Accessible Hygiene.
               </h3>
               <p className="text-xs sm:text-base text-gray-600 font-light leading-relaxed">
@@ -613,11 +613,11 @@ export default function AboutPage() {
             </div>
 
             {/* Vision Card */}
-            <div className="bg-[#032026] text-white p-5 sm:p-12 rounded-2xl sm:rounded-[36px] shadow-2xl space-y-3 sm:space-y-6 border border-[#05D4B5]/30">
-              <div className="w-10 h-10 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-[#05D4B5] text-[#032026] flex items-center justify-center font-bold shadow-lg shadow-[#05D4B5]/20">
+            <div className="bg-[#48191D] text-white p-5 sm:p-12 rounded-2xl sm:rounded-[36px] shadow-2xl space-y-3 sm:space-y-6 border border-[#C9DDF0]/30">
+              <div className="w-10 h-10 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-[#C9DDF0] text-[#48191D] flex items-center justify-center font-bold shadow-lg shadow-[#C9DDF0]/20">
                 <Zap className="w-5 h-5 sm:w-7 sm:h-7" />
               </div>
-              <span className="text-[9px] sm:text-xs font-mono font-extrabold uppercase tracking-widest text-[#05D4B5] block">Our Vision</span>
+              <span className="text-[9px] sm:text-xs font-mono font-extrabold uppercase tracking-widest text-[#C9DDF0] block">Our Vision</span>
               <h3 className="font-serif text-sm sm:text-3xl font-bold text-white leading-tight">
                 India's Most Trusted HaaS Brand.
               </h3>
@@ -632,29 +632,29 @@ export default function AboutPage() {
         {/* ========================================================================= */}
         {/* SECTION 7 [DARK NAVY]: FINAL TAGLINE & CTA */}
         {/* ========================================================================= */}
-        <section className="py-16 sm:py-32 text-center relative overflow-hidden bg-[#032026] text-white">
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-[600px] bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-[#05D4B5]/20 via-transparent to-transparent pointer-events-none z-0 opacity-60 blur-3xl" />
+        <section className="py-16 sm:py-32 text-center relative overflow-hidden bg-[#48191D] text-white">
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-[600px] bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-[#C9DDF0]/20 via-transparent to-transparent pointer-events-none z-0 opacity-60 blur-3xl" />
           
           <div className="max-w-4xl mx-auto px-5 relative z-10 space-y-4 sm:space-y-8">
-            <span className="text-[10px] sm:text-xs font-mono font-black uppercase tracking-[0.3em] text-[#05D4B5] bg-[#05D4B5]/10 px-4 py-1.5 sm:px-5 sm:py-2 rounded-full border border-[#05D4B5]/20 inline-block">
+            <span className="text-[10px] sm:text-xs font-mono font-black uppercase tracking-[0.3em] text-[#C9DDF0] bg-[#C9DDF0]/10 px-4 py-1.5 sm:px-5 sm:py-2 rounded-full border border-[#C9DDF0]/20 inline-block">
               Sleep Fresh. Live Better.
             </span>
 
             <h2 className="text-2xl sm:text-6xl font-serif font-medium text-white leading-tight">
               Because a bedsheet shouldn't just look clean. <br />
-              <span className="text-[#05D4B5] italic font-serif">It should be hygienic too.</span>
+              <span className="text-[#C9DDF0] italic font-serif">It should be hygienic too.</span>
             </h2>
 
             <div className="pt-4 sm:pt-8 flex flex-col sm:flex-row justify-center items-center gap-3 sm:gap-6">
               <Link
                 href="/shop"
-                className="px-8 py-3.5 sm:px-10 sm:py-5 bg-[#05D4B5] hover:bg-white text-[#032026] font-sans text-2xs sm:text-xs font-black tracking-[0.2em] uppercase transition-all duration-300 w-full sm:w-auto text-center rounded-full shadow-[0_10px_30px_rgba(5,212,181,0.3)] hover:scale-105 active:scale-95 cursor-pointer"
+                className="px-8 py-3.5 sm:px-10 sm:py-5 bg-[#C9DDF0] hover:bg-white text-[#48191D] font-sans text-2xs sm:text-xs font-black tracking-[0.2em] uppercase transition-all duration-300 w-full sm:w-auto text-center rounded-full shadow-[0_10px_30px_rgba(5,212,181,0.3)] hover:scale-105 active:scale-95 cursor-pointer"
               >
                 Browse Catalog
               </Link>
               <Link
                 href="/#pricing-plans"
-                className="px-8 py-3.5 sm:px-10 sm:py-5 border border-white/20 hover:border-[#05D4B5] bg-white/5 hover:bg-white/10 text-white font-sans text-2xs sm:text-xs font-black tracking-[0.2em] uppercase transition-all duration-300 w-full sm:w-auto text-center rounded-full hover:scale-105 active:scale-95 backdrop-blur-md cursor-pointer"
+                className="px-8 py-3.5 sm:px-10 sm:py-5 border border-white/20 hover:border-[#C9DDF0] bg-white/5 hover:bg-white/10 text-white font-sans text-2xs sm:text-xs font-black tracking-[0.2em] uppercase transition-all duration-300 w-full sm:w-auto text-center rounded-full hover:scale-105 active:scale-95 backdrop-blur-md cursor-pointer"
               >
                 View Subscription Plans
               </Link>

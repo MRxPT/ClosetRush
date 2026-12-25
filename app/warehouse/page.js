@@ -1,4 +1,5 @@
 "use client";
+import AdminShell from "../components/admin/AdminShell";
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
@@ -459,118 +460,27 @@ export default function WarehouseDashboard() {
 
   // Sidebar Tabs Configuration
   const sidebarTabs = [
-    { name: "Dashboard", icon: Layers },
-    { name: "Bundle Pack Registry", icon: Package },
-    { name: "Thermodynamic Laundry", icon: RefreshCw },
-    { name: "Intake & Transfers", icon: ArrowRightLeft },
-    { name: "Cancellations Monitor", icon: ShieldAlert }
+    { name: "Dashboard",               icon: Layers },
+    { name: "Bundle Pack Registry",    icon: Package },
+    { name: "Thermodynamic Laundry",   icon: RefreshCw },
+    { name: "Intake & Transfers",      icon: ArrowRightLeft },
+    { name: "Cancellations Monitor",   icon: ShieldAlert },
+  ];
+
+  const navGroups = [
+    { label: "Warehouse", items: sidebarTabs },
   ];
 
   return (
-    <div className="flex h-screen bg-alabaster-linen text-charcoal-ink font-sans antialiased overflow-hidden">
-      
-      {/* SIDEBAR */}
-      <aside className="w-64 bg-charcoal-ink border-r border-charcoal-ink/08 flex flex-col justify-between shrink-0 z-20 text-white">
-        <div>
-          {/* Header */}
-          <div className="p-6 border-b border-white/08 flex items-center justify-between">
-            <Link href="/" className="flex items-center gap-2">
-              <span className="text-xl font-serif font-bold bg-gradient-to-r from-linen-gold to-white bg-clip-text text-transparent">
-                ClosetRush
-              </span>
-            </Link>
-            <span className="text-[9px] font-bold bg-linen-gold/15 text-linen-gold border border-linen-gold/25 px-1.5 py-0.5 rounded-none uppercase tracking-wider">
-              WMS panel
-            </span>
-          </div>
- 
-          {/* User Profile */}
-          <div className="p-4 mx-3 my-4 bg-white/05 border border-white/10 rounded-none flex items-center gap-3">
-            <div className="h-10 w-10 rounded-none bg-linen-gold text-white flex items-center justify-center font-bold text-sm uppercase font-serif">
-              {sessionUser.name.charAt(0)}
-            </div>
-            <div className="overflow-hidden">
-              <h4 className="text-xs font-bold text-white truncate">{sessionUser.name}</h4>
-              <p className="text-[9px] text-linen-gold font-extrabold uppercase tracking-wider">{sessionUser.role}</p>
-            </div>
-          </div>
-
-          {/* Tabs */}
-          <nav className="px-3 space-y-1">
-            {sidebarTabs.map((tab) => {
-              const Icon = tab.icon;
-              const isActive = activeTab === tab.name;
-              return (
-                <button
-                  key={tab.name}
-                  onClick={() => setActiveTab(tab.name)}
-                  className={`w-full flex items-center gap-3 px-4 py-3 rounded-none text-xs font-bold uppercase tracking-wider transition-all duration-150 cursor-pointer border border-transparent ${
-                    isActive
-                      ? "bg-white/10 text-white border-linen-gold/30"
-                      : "text-white/60 hover:bg-white/05 hover:text-white"
-                  }`}
-                >
-                  <Icon className={`h-4.5 w-4.5 shrink-0 ${isActive ? "text-linen-gold" : "text-white/40"}`} />
-                  <span>{tab.name}</span>
-                </button>
-              );
-            })}
-          </nav>
-        </div>
-
-        {/* Footer Actions */}
-        <div className="p-4 border-t border-white/08 space-y-2">
-          {sessionUser.role === "admin" && (
-            <Link
-              href="/admin"
-              className="w-full flex items-center gap-3 px-4 py-2.5 rounded-none text-xs font-bold uppercase tracking-wider text-linen-gold hover:bg-white/05 transition-all border border-linen-gold/30"
-            >
-              <UserCheck className="h-4.5 w-4.5 text-linen-gold" />
-              <span>Back to Admin Panel</span>
-            </Link>
-          )}
-          <Link
-            href="/"
-            className="w-full flex items-center gap-3 px-4 py-2.5 rounded-none text-xs font-bold uppercase tracking-wider text-white/50 hover:bg-white/05 hover:text-white transition-all"
-          >
-            <Home className="h-4.5 w-4.5 text-white/40" />
-            <span>Go to Home</span>
-          </Link>
-          <button
-            onClick={handleLogout}
-            className="w-full flex items-center gap-3 px-4 py-2.5 rounded-none text-xs font-bold uppercase tracking-wider text-rose-450 hover:bg-rose-950/20 hover:text-rose-300 transition-all cursor-pointer border border-transparent hover:border-rose-950/40"
-          >
-            <LogOut className="h-4.5 w-4.5 text-rose-500" />
-            <span>Logout</span>
-          </button>
-        </div>
-      </aside>
-  
-      {/* MAIN CONTAINER */}
-      <main className="flex-1 flex flex-col min-w-0 bg-alabaster-linen overflow-y-auto text-charcoal-ink">
-        
-        {/* Top Navbar */}
-        <header className="h-16 border-b border-charcoal-ink/08 px-8 flex items-center justify-between shrink-0 bg-white/85 backdrop-blur-md sticky top-0 z-30">
-          <div className="flex items-center gap-2">
-            <span className="text-charcoal-ink/40 font-bold text-xs uppercase tracking-wider">WMS</span>
-            <span className="text-charcoal-ink/20 text-xs">/</span>
-            <span className="text-charcoal-ink font-bold text-xs uppercase tracking-wider">{activeTab}</span>
-          </div>
-  
-          <div className="flex items-center gap-4">
-            <button
-              onClick={fetchData}
-              disabled={isRefreshing}
-              className="py-1.5 px-3 rounded-none bg-white hover:bg-alabaster-linen text-charcoal-ink/80 border border-charcoal-ink/10 text-2xs font-extrabold transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-55"
-            >
-              <RefreshCw className={`h-3 w-3 text-charcoal-ink/50 ${isRefreshing ? "animate-spin" : ""}`} />
-              Sync Data
-            </button>
-          </div>
-        </header>
-
-        {/* CONTENT */}
-        <div className="p-8 max-w-7xl mx-auto w-full space-y-8">
+    <AdminShell
+      activeTab={activeTab}
+      onTabChange={setActiveTab}
+      navGroups={navGroups}
+      pageTitle={activeTab}
+      user={sessionUser}
+      onLogout={handleLogout}
+      role="warehouse"
+    >
           
           {/* TAB 1: DASHBOARD */}
           {activeTab === "Dashboard" && (
@@ -1152,10 +1062,7 @@ export default function WarehouseDashboard() {
             </div>
           )}
 
-        </div>
-      </main>
-
-      {/* QR Label Printer modal overlay */}
+         {/* QR Label Printer modal overlay */}
       {qrOrder && (
         <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50 overflow-y-auto">
           <div className="bg-white border border-charcoal-ink/10 rounded-none w-full max-w-sm p-0 shadow-2xl relative text-charcoal-ink my-8">
@@ -1212,7 +1119,6 @@ export default function WarehouseDashboard() {
           </div>
         </div>
       )}
-
-    </div>
+    </AdminShell>
   );
 }

@@ -117,7 +117,7 @@ function generateFallbackArticle({ topic, category = "Bedding Care", tone = "Eng
 
 export async function POST(request) {
   try {
-    const auth = await verifyBlogAdmin(request);
+    const auth = await verifyBlogAdmin();
     if (!auth) {
       return NextResponse.json(
         { success: false, error: "Unauthorized. Admin credentials or password required." },

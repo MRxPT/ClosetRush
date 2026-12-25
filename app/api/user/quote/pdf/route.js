@@ -78,9 +78,12 @@ function buildInvoicePDF({
   paymentId,
   status,
   notes,
+  shipping = 0,
+  includeCalculatedGst = true,
 }) {
   const W = 595.28;
   const H = 841.89;
+  const isPurchaseInvoice = String(docTitle).includes("PURCHASE");
   const ML = 45;   // margin left
   const MR = 45;   // margin right
   const CW = W - ML - MR; // content width = 505.28
@@ -130,7 +133,7 @@ function buildInvoicePDF({
     streams.push(`q\n78 0 0 52 25 ${Y - 2} cm\n/Im1 Do\nQ\n`);
   }
   streams.push(text(brandLogo ? ML + 68 : ML, Y + 20, "ClosetRush", "/F2", 22, 1, 1, 1));
-  streams.push(text(brandLogo ? ML + 68 : ML, Y + 6, "PREMIUM BEDDING & LINEN SERVICE", "/F2", 7.5, 0.18, 0.85, 0.75));
+  streams.push(text(brandLogo ? ML + 68 : ML, Y + 6, isPurchaseInvoice ? "PREMIUM BEDDING & HOME" : "PREMIUM BEDDING & LINEN SERVICE", "/F2", 7.5, 0.18, 0.85, 0.75));
   streams.push(text(brandLogo ? ML + 68 : ML, Y - 5, "Robertsganj, Sonbhadra, Uttar Pradesh - 231216  |  contact@closetrush.in", "/F1", 7.5, 0.55, 0.70, 0.68));
   // Title badge on right
   streams.push(rect(W - MR - 170, Y + 2, 170, 28, 0.05, 0.50, 0.44));
@@ -199,7 +202,7 @@ function buildInvoicePDF({
   streams.push(text(FX + 8, Y + 2, "FROM", "/F2", 7.5, 0.05, 0.50, 0.44));
 
   let FY = Y - 12;
-  streams.push(text(FX + 8, FY, "ClosetRush Bedding Rentals", "/F2", 10, 0.10, 0.12, 0.16));
+  streams.push(text(FX + 8, FY, isPurchaseInvoice ? "ClosetRush Bedding" : "ClosetRush Bedding Rentals", "/F2", 10, 0.10, 0.12, 0.16));
   FY -= 14;
   streams.push(text(FX + 8, FY, "contact@closetrush.in", "/F1", 8.5, 0.30, 0.32, 0.36));
   FY -= 13;
@@ -269,16 +272,24 @@ function buildInvoicePDF({
   // Recalculate on discounted base (prevents GST=0 when discount is high)
   const discountedBase = Math.max(0, subtotal - (discount || 0));
   const gstOnBase = Math.round((discountedBase - (discountedBase / 1.18)) * 100) / 100;
-  const finalGst  = (gst && gst > 0) ? gst : gstOnBase;
-  const finalGrandTotal = discountedBase + (deposit || 0);
+  const finalGst  = (gst && gst > 0) || !includeCalculatedGst ? gst : gstOnBase;
+  const finalGrandTotal = Number.isFinite(Number(grandTotal))
+    ? Number(grandTotal)
+    : discountedBase + (deposit || 0) + (shipping || 0);
 
-  totRow("Subtotal (Incl. GST)", `Rs. ${fmtCurrency(subtotal)}`);
+  totRow(isPurchaseInvoice ? "Subtotal" : "Subtotal (Incl. GST)", `Rs. ${fmtCurrency(subtotal)}`);
 
   if (discount && discount > 0) {
     totRow(`Discount Applied`, `- Rs. ${fmtCurrency(discount)}`, [0.04, 0.55, 0.30]);
   }
 
-  totRow(`GST @ 18% (Included in Total)`, `Rs. ${fmtCurrency(finalGst)}`);
+  if (finalGst > 0) {
+    totRow(includeCalculatedGst ? "GST @ 18% (Included in Total)" : "Tax", `Rs. ${fmtCurrency(finalGst)}`);
+  }
+
+  if (shipping > 0) {
+    totRow("Shipping", `Rs. ${fmtCurrency(shipping)}`);
+  }
 
   if (deposit && deposit > 0) {
     totRow("Security Deposit (Refundable)", `Rs. ${fmtCurrency(deposit)}`);
@@ -329,11 +340,17 @@ function buildInvoicePDF({
   Y -= 10;
   streams.push(text(ML, Y, "TERMS & CONDITIONS", "/F2", 7.5, 0.05, 0.50, 0.44));
   Y -= 12;
-  const terms = [
-    "1. Security deposit is 100% refundable on return of bedding in good condition.",
-    "2. Swaps are done as per your plan cycle. Please retain this invoice for your records.",
-    "3. For queries: contact@closetrush.in | Bichpai, Robertsganj, Sonbhadra, Uttar Pradesh - 231216",
-  ];
+  const terms = isPurchaseInvoice
+    ? [
+        "1. Please retain this invoice for your purchase records.",
+        "2. Contact support through your ClosetRush account for order assistance.",
+        "3. For queries: contact@closetrush.in | Bichpai, Robertsganj, Sonbhadra, Uttar Pradesh - 231216",
+      ]
+    : [
+        "1. Security deposit is 100% refundable on return of bedding in good condition.",
+        "2. Swaps are done as per your plan cycle. Please retain this invoice for your records.",
+        "3. For queries: contact@closetrush.in | Bichpai, Robertsganj, Sonbhadra, Uttar Pradesh - 231216",
+      ];
   terms.forEach(t => {
     streams.push(text(ML, Y, t, "/F1", 7.5, 0.44, 0.46, 0.50));
     Y -= 11;
@@ -343,7 +360,7 @@ function buildInvoicePDF({
   streams.push(rect(0, 0, W, 52, 0.10, 0.12, 0.16));
   streams.push(rect(0, 51, W, 3, 0.05, 0.50, 0.44)); // teal top line
   streams.push(rect(W - 5, 0, 5, 52, 0.05, 0.50, 0.44)); // teal right accent
-  streams.push(text(ML, 34, "ClosetRush Bedding Rentals", "/F2", 9, 1, 1, 1));
+  streams.push(text(ML, 34, isPurchaseInvoice ? "ClosetRush Bedding" : "ClosetRush Bedding Rentals", "/F2", 9, 1, 1, 1));
   streams.push(text(ML, 22, "contact@closetrush.in  |  www.closetrush.in  |  Bichpai, Robertsganj, Sonbhadra, UP - 231216", "/F1", 7.5, 0.60, 0.70, 0.70));
   streams.push(text(ML, 11, "UV-C Sterilized Linens  |  GST Registered  |  Computer-generated invoice — no physical signature required.", "/F1", 6.5, 0.48, 0.55, 0.55));
   streams.push(textR(W - ML, 34, "Page 1 of 1", "/F1", 7, 0.55, 0.65, 0.65));
@@ -415,7 +432,7 @@ export async function GET(request) {
       if (token) {
         const decoded = verifyToken(token);
         if (decoded?.userId) {
-          sessionUser = await User.findById(decoded.userId).select("-password");
+          sessionUser = await User.findById(decoded.userId).select("-password -pushSubscriptions");
         }
       }
     } catch (e) {
@@ -471,6 +488,15 @@ export async function GET(request) {
       // ─── B2C Order Invoice PDF ──────────────────────────
       let order = null;
 
+      const ownerQuery = sessionUser
+        ? {
+            $or: [
+              { userId: sessionUser._id.toString() },
+              { userId: { $in: [null, ""] }, email: sessionUser.email },
+            ],
+          }
+        : null;
+
       if (orderId) {
         const queryConds = [
           { bundleOrderId: orderId },
@@ -479,38 +505,18 @@ export async function GET(request) {
         if (orderId.match(/^[0-9a-fA-F]{24}$/)) {
           queryConds.push({ _id: orderId });
         }
-        order = await Order.findOne({ $or: queryConds });
+        const orderLookup = { $or: queryConds };
+        order = await Order.findOne(
+          admin ? orderLookup : ownerQuery ? { $and: [orderLookup, ownerQuery] } : { _id: null }
+        );
       }
 
-      // Fallback 1: If order not found by orderId, find latest order for logged-in user
-      if (!order && sessionUser) {
-        order = await Order.findOne({
-          $or: [{ userId: sessionUser._id.toString() }, { email: sessionUser.email }]
-        }).sort({ createdAt: -1 });
+      if (!order && !orderId && admin) {
+        order = await Order.findOne({}).sort({ createdAt: -1 });
       }
 
-      // Fallback 2: Synthesize order from user.selectedPlan if order document doesn't exist yet
-      if (!order && sessionUser?.selectedPlan?.planName) {
-        const plan = sessionUser.selectedPlan;
-        order = {
-          bundleOrderId: `INV-${Date.now().toString().slice(-6)}`,
-          userName: sessionUser.name,
-          phone: sessionUser.mobile || "—",
-          email: sessionUser.email,
-          deliveryAddress: sessionUser.address || "—",
-          bundleName: `${plan.bedType || "Single"} ${plan.planName || "Subscription"}`,
-          duration: plan.duration || "1 Month",
-          calculatedRent: plan.price || 0,
-          discount: plan.discount || 0,
-          depositCharged: plan.securityDeposit || 0,
-          totalAmount: plan.totalPrice || ((plan.price || 0) + (plan.securityDeposit || 0)),
-          finalPrice: plan.totalPrice || ((plan.price || 0) + (plan.securityDeposit || 0)),
-          status: "ACTIVE",
-          orderType: plan.orderType || "RENT",
-          itemTier: plan.itemTier || "BASIC",
-          couponCode: plan.couponCode || null,
-          startDate: plan.startDate || new Date(),
-        };
+      if (!order && !orderId && sessionUser && ownerQuery) {
+        order = await Order.findOne(ownerQuery).sort({ createdAt: -1 });
       }
 
       if (!order) {
@@ -525,9 +531,13 @@ export async function GET(request) {
         return NextResponse.json({ error: "Forbidden." }, { status: 403 });
       }
 
+      if (!admin && !order.invoiceNumber && !order.invoice?.number) {
+        return NextResponse.json({ error: "No invoice is available for this order." }, { status: 404 });
+      }
+
       // Older orders predate invoices. Persist their number and totals snapshot once
-      // so all later downloads use the same immutable invoice data.
-      if (order._id && (!order.invoiceNumber || !order.invoice?.number)) {
+      // for admin-issued backfills; customer downloads never mint invoice numbers.
+      if (admin && order._id && (!order.invoiceNumber || !order.invoice?.number)) {
         const invoiceNumber = order.invoiceNumber || order.invoice?.number || await nextInvoiceNumber(order.startDate || order.createdAt);
         const invoice = order.invoice?.number
           ? order.invoice
@@ -549,24 +559,41 @@ export async function GET(request) {
       }
 
       const snapshot = order.invoice || buildInvoiceSnapshot(order, order.invoiceNumber, order.startDate || order.createdAt);
-      const rent = snapshot.subtotal || 0;
-      const discountAmt = snapshot.discount || 0;
-      const gstAmt = snapshot.gst || 0;
-      const depositAmt = snapshot.deposit || 0;
-      const total = snapshot.total || 0;
+      const isDirectPurchase = order.orderType === "BUY";
+      const rent = Number(isDirectPurchase ? order.subtotalRupees ?? snapshot.subtotal ?? 0 : snapshot.subtotal ?? 0);
+      const discountAmt = Number(order.discount ?? snapshot.discount ?? 0);
+      const gstAmt = Number(order.gst ?? snapshot.gst ?? 0);
+      const depositAmt = Number(order.depositCharged ?? snapshot.deposit ?? 0);
+      const shippingAmt = Number(order.shippingRupees ?? 0);
+      const total = Number(order.totalAmount ?? order.finalPrice ?? snapshot.total ?? 0);
 
-      const lineItems = [
-        {
-          description: snapshot.description || `${order.bundleName || "Bedding Subscription"} — ${order.duration || "Monthly"}`,
-          qty: 1,
-          rate: rent,
-          amount: rent,
-        },
-      ];
+      const lineItems = isDirectPurchase && order.lineItems?.length
+        ? order.lineItems.map((item) => ({
+            description: [
+              item.productName,
+              item.collection
+                ? item.collection === "anime"
+                  ? "The Anime Edit"
+                  : item.collection === "classic"
+                    ? "The Classic Edit"
+                    : item.collection
+                : "",
+              item.sizeId ? `Size: ${item.sizeId}` : "",
+            ].filter(Boolean).join(" — "),
+            qty: Number(item.qty || 1),
+            rate: Number(item.unitPriceRupees ?? 0),
+            amount: Number(item.lineTotalRupees ?? 0),
+          }))
+        : [{
+            description: snapshot.description || `${order.bundleName || "Bedding Subscription"}${order.duration ? ` — ${order.duration}` : ""}`,
+            qty: 1,
+            rate: rent,
+            amount: rent,
+          }];
 
       filename = `Invoice_${snapshot.number || order.invoiceNumber || order.bundleOrderId || "ClosetRush"}.pdf`;
       pdfBuffer = buildInvoicePDF({
-        docTitle: order.orderType === "BUY" ? "PURCHASE INVOICE" : "SUBSCRIPTION INVOICE",
+        docTitle: isDirectPurchase ? "PURCHASE INVOICE" : "SUBSCRIPTION INVOICE",
         invoiceNo: snapshot.number || order.invoiceNumber,
         invoiceDate: fmtDate(snapshot.issuedAt || order.startDate || order.createdAt),
         customerName: order.userName || sessionUser?.name || "Valued Customer",
@@ -580,14 +607,18 @@ export async function GET(request) {
         discount: discountAmt,
         grandTotal: total,
         paymentId: order.razorpayPaymentId || null,
-        status: order.status || "ACTIVE",
+        status: isDirectPurchase
+          ? order.paymentStatus === "CAPTURED" ? "PAID" : order.paymentStatus || "NOT RECORDED"
+          : order.status || "ACTIVE",
         notes: [
-          order.orderType === "RENT" ? "Rental subscription — bedding will be swapped as per your chosen cycle." : "One-time purchase order.",
+          isDirectPurchase ? "One-time purchase order." : "Rental subscription — bedding will be swapped as per your chosen cycle.",
           order.itemTier === "PREMIUM" ? "Premium tier: weekly swap service included." : "",
           order.couponCode ? `Coupon applied: ${order.couponCode}` : "",
           depositAmt > 0 ? "Security deposit is fully refundable upon subscription completion." : "",
           order.endDate ? `Subscription valid until ${fmtDate(order.endDate)}.` : "",
         ].filter(Boolean).join(" "),
+        shipping: shippingAmt,
+        includeCalculatedGst: !isDirectPurchase,
       });
     }
 

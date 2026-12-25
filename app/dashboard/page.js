@@ -1,2023 +1,1005 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import Navbar from "../components/Navbar";
-import PushNotificationManager from "../components/PushNotificationManager";
-import { 
-  User, 
-  CreditCard, 
-  HelpCircle, 
-  Settings, 
-  CheckCircle, 
-  AlertCircle, 
-  Sparkles, 
-  Building, 
-  MapPin, 
-  Phone, 
-  Mail, 
-  ArrowRight, 
-  Trash2, 
-  Calendar, 
-  FileText, 
-  Check, 
-  Plus, 
-  RefreshCw, 
-  XCircle,
-  X,
-  Clock,
-  ShieldAlert,
+import Image from "next/image";
+import {
+  AlertCircle,
+  ArrowDownToLine,
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  ChevronLeft,
   ChevronRight,
-  TrendingUp,
+  CircleHelp,
+  FileText,
+  House,
+  LoaderCircle,
+  LogOut,
+  MapPin,
   Package,
+  Pencil,
+  Phone,
+  RotateCcw,
+  ShieldCheck,
+  ShoppingBag,
   Truck,
-  AlertTriangle
+  UserRound,
+  X,
 } from "lucide-react";
+import Navbar from "../components/Navbar";
+import Footer from "../components/Footer";
+import InstallPWA from "../components/InstallPWA";
+import PushNotificationManager from "../components/PushNotificationManager";
+import styles from "./dashboard.module.css";
 
-const formatDate = (dateVal) => {
-  if (!dateVal) return "—";
-  const d = new Date(dateVal);
-  if (isNaN(d.getTime())) return "—";
-  const day = String(d.getDate()).padStart(2, "0");
-  const month = String(d.getMonth() + 1).padStart(2, "0");
-  const year = d.getFullYear();
-  return `${day}/${month}/${year}`;
+const productImages = {
+  "prod-anime-001": "/cat_double.png",
+  "prod-anime-002": "/hero_bedding.png",
+  "prod-classic-001": "/cat_single.png",
+  "prod-classic-002": "/material_touch.png",
 };
+
+const formatDate = (value) => {
+  if (!value) return "Date not recorded";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "Date not recorded"
+    : new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" }).format(date);
+};
+
+const formatMoney = (value) => {
+  if (value === null || value === undefined || !Number.isFinite(Number(value))) return "—";
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 0,
+  }).format(Number(value));
+};
+
+const collectionName = (collection) => {
+  if (!collection) return "Collection not recorded";
+  const normalized = String(collection).toLowerCase();
+  if (normalized === "anime" || normalized === "the anime edit") return "The Anime Edit";
+  if (normalized === "classic" || normalized === "the classic edit") return "The Classic Edit";
+  return collection;
+};
+
+const getLineItems = (order) => {
+  if (Array.isArray(order.lineItems) && order.lineItems.length) return order.lineItems;
+  return [{
+    productName: order.bundleName || "Purchase details unavailable",
+    collection: "",
+    sizeId: "",
+    qty: 1,
+    unitPriceRupees: null,
+    lineTotalRupees: null,
+  }];
+};
+
+const getPaidAmount = (order) =>
+  order.totalAmount ?? order.finalPrice ?? order.invoice?.total ?? null;
+
+const getPaymentLabel = (order) => {
+  const status = String(order.paymentStatus || "").toUpperCase();
+  if (status === "CAPTURED") return "Paid";
+  if (status === "AUTHORIZED") return "Authorized";
+  if (status === "FAILED") return "Failed";
+  if (status === "PENDING") return "Pending";
+  return "Not recorded";
+};
+
+const getFulfillment = (order) => {
+  const orderStatus = String(order.status || "").toUpperCase();
+  const dispatchStatus = String(order.dispatchStatus || "").toUpperCase();
+  if (["CANCELLED", "RETURNED", "REFUNDED"].includes(orderStatus)) {
+    return { label: orderStatus[0] + orderStatus.slice(1).toLowerCase(), state: orderStatus.toLowerCase() };
+  }
+  if (orderStatus === "DELIVERED" || dispatchStatus === "DELIVERED") {
+    return { label: "Delivered", state: "delivered" };
+  }
+  if (
+    order.dispatchedAt ||
+    ["SHIPPED", "IN_TRANSIT", "OUT_FOR_DELIVERY"].includes(dispatchStatus)
+  ) {
+    return { label: "Shipped", state: "shipped" };
+  }
+  if (["PACKED", "READY_TO_DISPATCH"].includes(dispatchStatus)) {
+    return { label: "Packed", state: "packed" };
+  }
+  if (["ACTIVE", "PENDING"].includes(orderStatus)) {
+    return { label: "Order confirmed", state: "confirmed" };
+  }
+  return { label: "Status not recorded", state: "unknown" };
+};
+
+const getInvoiceNumber = (order) => order.invoice?.number || order.invoiceNumber || "";
+
+const navItems = [
+  { id: "overview", label: "Overview", icon: House },
+  { id: "orders", label: "My Orders", icon: Package },
+  { id: "addresses", label: "Saved Addresses", icon: MapPin },
+  { id: "invoices", label: "My Invoices", icon: FileText },
+  { id: "returns", label: "Returns & Refunds", icon: RotateCcw },
+  { id: "profile", label: "My Profile", icon: UserRound },
+  { id: "support", label: "Help & Support", icon: CircleHelp },
+];
 
 export default function Dashboard() {
   const router = useRouter();
-  
-  // Auth state
   const [user, setUser] = useState(null);
-  const [checkoutPlan, setCheckoutPlan] = useState(null);
+  const [orders, setOrders] = useState([]);
+  const [stats, setStats] = useState({ purchaseOrders: 0, inProgress: 0, delivered: 0, legacyRentalCount: 0 });
   const [loading, setLoading] = useState(true);
-  
-  // Navigation tab: 'overview' | 'subscription' | 'corporate' | 'support' | 'profile'
+  const [dashboardError, setDashboardError] = useState("");
   const [activeTab, setActiveTab] = useState("overview");
-
-  // Profile Form State
+  const [orderPage, setOrderPage] = useState(1);
+  const [orderTotalPages, setOrderTotalPages] = useState(0);
+  const [ordersLoading, setOrdersLoading] = useState(false);
+  const [ordersError, setOrdersError] = useState("");
+  const [selectedOrder, setSelectedOrder] = useState(null);
+  const [rentalOrders, setRentalOrders] = useState([]);
+  const [rentalPage, setRentalPage] = useState(1);
+  const [rentalTotalPages, setRentalTotalPages] = useState(0);
+  const [rentalLoading, setRentalLoading] = useState(false);
+  const [rentalError, setRentalError] = useState("");
+  const [rentalActionLoading, setRentalActionLoading] = useState(false);
+  const [rentalActionMessage, setRentalActionMessage] = useState("");
+  const [rentalActionError, setRentalActionError] = useState("");
+  const [pauseEditorOpen, setPauseEditorOpen] = useState(false);
+  const [pauseDuration, setPauseDuration] = useState("1 week");
+  const [pauseAction, setPauseAction] = useState("hold");
+  const [tickets, setTickets] = useState([]);
+  const [ticketsLoading, setTicketsLoading] = useState(false);
+  const [ticketsError, setTicketsError] = useState("");
+  const [ticketSubject, setTicketSubject] = useState("");
+  const [ticketPriority, setTicketPriority] = useState("MEDIUM");
+  const [ticketSubmitting, setTicketSubmitting] = useState(false);
+  const [ticketMessage, setTicketMessage] = useState("");
   const [profileForm, setProfileForm] = useState({
     name: "",
     email: "",
     mobile: "",
     address: "",
-    accountType: "Individual User"
+    city: "",
+    pincode: "",
+    accountType: "Individual User",
   });
   const [profileSaving, setProfileSaving] = useState(false);
+  const [profileMessage, setProfileMessage] = useState("");
   const [profileError, setProfileError] = useState("");
-  const [profileSuccess, setProfileSuccess] = useState("");
+  const [addressEditorOpen, setAddressEditorOpen] = useState(false);
+  const [profileDeleting, setProfileDeleting] = useState(false);
 
-  // PWA Install Event Listener
-  useEffect(() => {
-    const handleBeforeInstallPrompt = (e) => {
-      e.preventDefault();
-      window.deferredPrompt = e;
-    };
-    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-    return () => window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-  }, []);
-
-  // Orders, Quotes, and Bundles States
-  const [orders, setOrders] = useState([]);
-  const [quotes, setQuotes] = useState([]);
-  const [bundles, setBundles] = useState([]);
-  const [refunds, setRefunds] = useState([]);
-  
-  // Pause/Vacation Mode States
-  const [showPauseModal, setShowPauseModal] = useState(false);
-  const [pauseDuration, setPauseDuration] = useState("1 week");
-  const [pauseAction, setPauseAction] = useState("hold");
-  const [pauseSubmitting, setPauseSubmitting] = useState(false);
-  
-  // Support tickets state
-  const [tickets, setTickets] = useState([]);
-  const [ticketSubject, setTicketSubject] = useState("");
-  const [ticketPriority, setTicketPriority] = useState("MEDIUM");
-  const [ticketSubmitting, setTicketSubmitting] = useState(false);
-  const [ticketSuccess, setTicketSuccess] = useState("");
-  const [ticketError, setTicketError] = useState("");
-
-  // Corporate Quote Estimator state
-  const [quoteForm, setQuoteForm] = useState({
-    businessName: "",
-    businessType: "PG",
-    propertiesCount: 1,
-    unitsCount: 10,
-    bundleSelections: "Single Bed Bundle",
-    message: ""
-  });
-  const [quoteEstimator, setQuoteEstimator] = useState({
-    unitPrice: 250,
-    bulkDiscount: 0,
-    estimatedTotal: 2500
-  });
-  const [quoteSubmitting, setQuoteSubmitting] = useState(false);
-  const [quoteSuccess, setQuoteSuccess] = useState("");
-  const [quoteError, setQuoteError] = useState("");
-
-  // Plan changing states
-  const [planSubmitting, setPlanSubmitting] = useState(false);
-  const [cancelSubmitting, setCancelSubmitting] = useState(false);
-  const [subscriptionSuccess, setSubscriptionSuccess] = useState("");
-  const [subscriptionError, setSubscriptionError] = useState("");
-  const [dbPlans, setDbPlans] = useState([]);
-
-  // Check auth and fetch data
-  const fetchDashboardData = async () => {
+  const fetchOrders = useCallback(async (page = 1) => {
+    setOrdersLoading(true);
+    setOrdersError("");
     try {
-      setLoading(true);
-      const res = await fetch("/api/user/profile");
-      if (res.ok) {
-        const data = await res.json();
-        
-        let fetchedUser = data.user;
-        
-        // If mobile is missing, redirect to onboarding (mandatory phone number)
-        if (!fetchedUser.mobile) {
-          router.replace("/onboarding");
-          return;
-        }
-
-        const fetchedOrders = data.orders || [];
-        
-        // Handle B2B confirmed quotes where plan is empty but order is active
-        const activeOrder = fetchedOrders.find(o => o.status === "ACTIVE");
-        if ((!fetchedUser.selectedPlan || !fetchedUser.selectedPlan.planName) && activeOrder) {
-           fetchedUser.selectedPlan = {
-              planName: activeOrder.bundleName || "Custom Setup",
-              bedType: activeOrder.bundleName?.toLowerCase().includes("single") ? "single" : "double",
-              price: activeOrder.finalPrice || 0,
-              duration: activeOrder.duration || "12 Months",
-              subscriptionType: "monthly",
-              orderType: activeOrder.orderType || "RENT",
-              itemTier: activeOrder.itemTier || "PREMIUM",
-              gst: Math.round((activeOrder.finalPrice || 0) - ((activeOrder.finalPrice || 0) / 1.18)),
-              totalPrice: (activeOrder.finalPrice || 0),
-              startDate: activeOrder.startDate || new Date(),
-           };
-        }
-
-        setUser(fetchedUser);
-        setOrders(fetchedOrders);
-        setQuotes(data.quotes || []);
-        setBundles(data.bundles || []);
-        setRefunds(data.refunds || []);
-        
-        // Pre-fill profile form
-        setProfileForm({
-          name: data.user.name || "",
-          email: data.user.email || "",
-          mobile: data.user.mobile || "",
-          address: data.user.address || "",
-          accountType: data.user.accountType || "Individual User"
-        });
-
-        // Pre-fill B2B business name
-        setQuoteForm(prev => ({
-          ...prev,
-          businessName: data.user.name + " Properties"
-        }));
-      } else {
-        // Not authenticated
-        router.push("/login?redirect=dashboard");
+      const response = await fetch(`/api/user/orders?type=BUY&page=${page}`);
+      const data = await response.json();
+      if (!response.ok) {
+        if (response.status === 401) router.replace("/login?redirect=dashboard");
+        throw new Error(data.error || "Your orders could not be loaded.");
       }
-    } catch (err) {
-      console.error("Error fetching dashboard data:", err);
+      setOrders(data.orders || []);
+      setStats(data.stats || { purchaseOrders: 0, inProgress: 0, delivered: 0, legacyRentalCount: 0 });
+      setOrderPage(data.page || page);
+      setOrderTotalPages(data.totalPages || 0);
+    } catch (error) {
+      setOrdersError(error.message || "Your orders could not be loaded. Please try again.");
+    } finally {
+      setOrdersLoading(false);
+    }
+  }, [router]);
+
+  const fetchDashboard = useCallback(async () => {
+    try {
+      const [profileResponse, ordersResponse] = await Promise.all([
+        fetch("/api/user/profile"),
+        fetch("/api/user/orders?type=BUY&page=1"),
+      ]);
+      setDashboardError("");
+      if (profileResponse.status === 401 || ordersResponse.status === 401) {
+        router.replace("/login?redirect=dashboard");
+        return;
+      }
+      const [profileData, ordersData] = await Promise.all([
+        profileResponse.json(),
+        ordersResponse.json(),
+      ]);
+      if (!profileResponse.ok) throw new Error(profileData.error || "Your account could not be loaded.");
+      if (!ordersResponse.ok) throw new Error(ordersData.error || "Your orders could not be loaded.");
+
+      setUser(profileData.user);
+      setProfileForm({
+        name: profileData.user.name || "",
+        email: profileData.user.email || "",
+        mobile: profileData.user.mobile || "",
+        address: profileData.user.address || "",
+        city: profileData.user.city || "",
+        pincode: profileData.user.pincode || "",
+        accountType: profileData.user.accountType || "Individual User",
+      });
+      setOrders(ordersData.orders || []);
+      setStats(ordersData.stats || { purchaseOrders: 0, inProgress: 0, delivered: 0, legacyRentalCount: 0 });
+      setOrderPage(ordersData.page || 1);
+      setOrderTotalPages(ordersData.totalPages || 0);
+
+      if (!profileData.user.mobile) router.replace("/onboarding");
+    } catch (error) {
+      setDashboardError(error.message || "We could not load your account. Please try again.");
     } finally {
       setLoading(false);
     }
-  };
+  }, [router]);
 
-  const fetchPlans = async () => {
+  const fetchRentals = useCallback(async (page = 1) => {
+    await Promise.resolve();
+    setRentalLoading(true);
+    setRentalError("");
     try {
-      const res = await fetch("/api/plans");
-      if (res.ok) {
-        const data = await res.json();
-        if (data.success && data.plans) {
-          setDbPlans(data.plans);
-        }
-      }
-    } catch (err) {
-      console.error("Error fetching plans:", err);
+      const response = await fetch(`/api/user/orders?type=RENT&page=${page}`);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Legacy rental history could not be loaded.");
+      setRentalOrders(data.orders || []);
+      setRentalPage(data.page || page);
+      setRentalTotalPages(data.totalPages || 0);
+    } catch (error) {
+      setRentalError(error.message || "Legacy rental history could not be loaded.");
+    } finally {
+      setRentalLoading(false);
     }
-  };
-
-  // Fetch Tickets
-  const fetchTickets = async () => {
-    try {
-      const res = await fetch("/api/user/support");
-      if (res.ok) {
-        const data = await res.json();
-        setTickets(data.tickets || []);
-      }
-    } catch (err) {
-      console.error("Error fetching tickets:", err);
-    }
-  };
-
-  useEffect(() => {
-    fetchDashboardData();
-    fetchTickets();
-    fetchPlans();
   }, []);
 
-  // Calculate B2B quote estimates automatically
-  useEffect(() => {
-    const units = Number(quoteForm.unitsCount) || 0;
-    const properties = Number(quoteForm.propertiesCount) || 0;
-    
-    let basePrice = 250; // standard commercial rate
-    if (quoteForm.bundleSelections === "Double Bed Bundle") {
-      basePrice = 400;
-    } else if (quoteForm.bundleSelections === "Premium Set") {
-      basePrice = 600;
-    }
-
-    // Discount calculations
-    let discount = 0;
-    if (units >= 100) {
-      discount = 0.20; // 20% off
-    } else if (units >= 50) {
-      discount = 0.15; // 15% off
-    } else if (units >= 20) {
-      discount = 0.10; // 10% off
-    }
-
-    const rawTotal = basePrice * units * properties;
-    const finalTotal = Math.round(rawTotal * (1 - discount));
-
-    setQuoteEstimator({
-      unitPrice: basePrice,
-      bulkDiscount: Math.round(discount * 100),
-      estimatedTotal: finalTotal
-    });
-  }, [quoteForm.unitsCount, quoteForm.propertiesCount, quoteForm.bundleSelections]);
-
-  // Handle Profile Update
-  const handleProfileUpdate = async (e) => {
-    e.preventDefault();
-    setProfileError("");
-    setProfileSuccess("");
-
-    if (!profileForm.name.trim() || !profileForm.email.trim() || !profileForm.mobile.trim()) {
-      setProfileError("Name, Email, and Mobile number are required fields.");
-      return;
-    }
-
-    if (!/^\d{10}$/.test(profileForm.mobile)) {
-      setProfileError("Please enter a valid 10-digit mobile number.");
-      return;
-    }
-
-    if (profileForm.pincode) {
-      if (!/^\d{6}$/.test(profileForm.pincode)) {
-        setProfileError("Please enter a valid 6-digit pincode.");
-        return;
-      }
-      const pinPrefix = profileForm.pincode.substring(0, 2);
-      if (pinPrefix !== "11" && pinPrefix !== "12" && pinPrefix !== "13" && pinPrefix !== "20") {
-        setProfileError("ClosetRush is active in Delhi (11xxxx), Gurugram Sectors (12xxxx/13xxxx), and Noida NCR (20xxxx).");
-        return;
-      }
-    }
-
-    setProfileSaving(true);
-
+  const fetchTickets = useCallback(async () => {
+    await Promise.resolve();
+    setTicketsLoading(true);
+    setTicketsError("");
     try {
-      const res = await fetch("/api/user/profile", {
+      const response = await fetch("/api/user/support");
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Support requests could not be loaded.");
+      setTickets(data.tickets || []);
+    } catch (error) {
+      setTicketsError(error.message || "Support requests could not be loaded.");
+    } finally {
+      setTicketsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void fetchDashboard(); }, 0);
+    return () => window.clearTimeout(timer);
+  }, [fetchDashboard]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      if (activeTab === "support") void fetchTickets();
+      if (activeTab === "legacy-rentals") void fetchRentals(rentalPage);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [activeTab, fetchRentals, fetchTickets, rentalPage]);
+
+  const hasLegacyRentals = stats.legacyRentalCount > 0 ||
+    (user?.selectedPlan?.orderType === "RENT" && Boolean(user?.selectedPlan?.planName));
+
+  const addressText = useMemo(
+    () => [user?.address, user?.city, user?.pincode].filter(Boolean).join(", "),
+    [user]
+  );
+
+  const chooseTab = (tab) => {
+    setActiveTab(tab);
+    setProfileMessage("");
+    setProfileError("");
+    setTicketMessage("");
+    setTicketsError("");
+    if (tab === "orders" || tab === "invoices") fetchOrders(orderPage);
+  };
+
+  const updateProfile = async (event, successMessage) => {
+    event?.preventDefault();
+    setProfileError("");
+    setProfileMessage("");
+    setProfileSaving(true);
+    try {
+      const response = await fetch("/api/user/profile", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(profileForm)
+        body: JSON.stringify(profileForm),
       });
-      
-      const data = await res.json();
-      if (res.ok) {
-        setUser(data.user);
-        setProfileSuccess("Your profile details have been successfully updated!");
-        setTimeout(() => setProfileSuccess(""), 4000);
-      } else {
-        setProfileError(data.error || "Failed to update profile.");
-      }
-    } catch (err) {
-      setProfileError("Network error occurred. Please try again.");
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Your details could not be saved.");
+      setUser(data.user);
+      setProfileForm((previous) => ({
+        ...previous,
+        name: data.user.name || "",
+        email: data.user.email || "",
+        mobile: data.user.mobile || "",
+        address: data.user.address || "",
+        city: data.user.city || "",
+        pincode: data.user.pincode || "",
+      }));
+      setProfileMessage(successMessage);
+      if (successMessage === "Address saved.") setAddressEditorOpen(false);
+    } catch (error) {
+      setProfileError(error.message || "Your details could not be saved.");
     } finally {
       setProfileSaving(false);
     }
   };
 
-  const [deletingAccount, setDeletingAccount] = useState(false);
-
-  const handleDeleteAccount = async () => {
+  const removeAddress = async () => {
+    if (!window.confirm("Remove this saved delivery address?")) return;
+    const clearedForm = { ...profileForm, address: "", city: "", pincode: "" };
     setProfileError("");
-    setProfileSuccess("");
-
-    const confirmed = confirm(
-      "Are you sure you want to permanently delete your ClosetRush account? This action cannot be undone."
-    );
-    if (!confirmed) return;
-
-    setDeletingAccount(true);
+    setProfileMessage("");
+    setProfileSaving(true);
     try {
-      const res = await fetch("/api/user/profile", {
-        method: "DELETE"
-      });
-      const data = await res.json();
-      if (res.ok) {
-        alert("Your account has been deleted successfully.");
-        window.location.href = "/";
-      } else {
-        setProfileError(data.error || "Failed to delete account.");
-      }
-    } catch (err) {
-      setProfileError("Network error occurred while attempting to delete account.");
-    } finally {
-      setDeletingAccount(false);
-    }
-  };
-
-  // Handle Support Ticket Submit
-  const handleTicketSubmit = async (e) => {
-    e.preventDefault();
-    setTicketError("");
-    setTicketSuccess("");
-    setTicketSubmitting(true);
-
-    if (!ticketSubject.trim()) {
-      setTicketError("Please describe your request or issue.");
-      setTicketSubmitting(false);
-      return;
-    }
-
-    try {
-      const res = await fetch("/api/user/support", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          subject: ticketSubject,
-          priority: ticketPriority
-        })
-      });
-
-      const data = await res.json();
-      if (res.ok) {
-        setTicketSuccess("Support ticket opened successfully. We will contact you soon!");
-        setTicketSubject("");
-        fetchTickets();
-        setTimeout(() => setTicketSuccess(""), 4000);
-      } else {
-        setTicketError(data.error || "Failed to open support ticket.");
-      }
-    } catch (err) {
-      setTicketError("Network error occurred.");
-    } finally {
-      setTicketSubmitting(false);
-    }
-  };
-
-  // Handle Corporate Quote Submit
-  const handleQuoteSubmit = async (e) => {
-    e.preventDefault();
-    setQuoteError("");
-    setQuoteSuccess("");
-    setQuoteSubmitting(true);
-
-    try {
-      const res = await fetch("/api/user/quote", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...quoteForm,
-          estimatedTotal: quoteEstimator.estimatedTotal
-        })
-      });
-
-      const data = await res.json();
-      if (res.ok) {
-        setQuoteSuccess("Corporate quotation request submitted successfully. Check status below!");
-        setQuotes(prev => [data.quote, ...prev]);
-        setQuoteForm(prev => ({
-          ...prev,
-          message: ""
-        }));
-        setTimeout(() => setQuoteSuccess(""), 4000);
-      } else {
-        setQuoteError(data.error || "Failed to submit quote request.");
-      }
-    } catch (err) {
-      setQuoteError("Network error occurred.");
-    } finally {
-      setQuoteSubmitting(false);
-    }
-  };
-
-  const handleUpdateUserQuoteStatus = async (quoteId, status) => {
-    try {
-      const res = await fetch("/api/user/quote", {
+      const response = await fetch("/api/user/profile", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ quoteId, status })
+        body: JSON.stringify(clearedForm),
       });
-      if (res.ok) {
-        await fetchDashboardData();
-      } else {
-        const data = await res.json();
-        alert(data.error || "Failed to update quote status.");
-      }
-    } catch (err) {
-      console.error(err);
-      alert("Network error updating quote status.");
-    }
-  };
-
-  // Open checkout modal instead of immediate submission
-  const handleSelectPlan = (bedType, planName, price, duration) => {
-    localStorage.setItem("checkout_pending", JSON.stringify({ bedType, planName, price, duration }));
-    window.location.href = "/checkout";
-  };
-
-  const handleConfirmCheckout = async (finalPlanData) => {
-    setSubscriptionError("");
-    setSubscriptionSuccess("");
-    setPlanSubmitting(true);
-
-    try {
-      const res = await fetch("/api/user/select-plan", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(finalPlanData)
-      });
-
-      const data = await res.json();
-      if (res.ok) {
-        setUser(data.user);
-        setCheckoutPlan(null);
-        setSubscriptionSuccess(`Plan changed to ${finalPlanData.planName} (${finalPlanData.bedType}) successfully!`);
-        
-        // Auto reload data to fetch updated order status
-        const profileRes = await fetch("/api/user/profile");
-        if (profileRes.ok) {
-          const profileData = await profileRes.json();
-          setOrders(profileData.orders || []);
-        }
-
-        setTimeout(() => setSubscriptionSuccess(""), 4000);
-      } else {
-        setSubscriptionError(data.error || "Failed to select subscription plan.");
-      }
-    } catch (err) {
-      setSubscriptionError("Network error occurred. Please check connection.");
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "The address could not be removed.");
+      setUser(data.user);
+      setProfileForm(clearedForm);
+      setAddressEditorOpen(false);
+      setProfileMessage("Address removed.");
+    } catch (error) {
+      setProfileError(error.message || "The address could not be removed.");
     } finally {
-      setPlanSubmitting(false);
+      setProfileSaving(false);
     }
   };
 
-  // Handle Subscription Cancel
-  const handleCancelSubscription = async () => {
-    if (!confirm("Are you sure you want to cancel your ClosetRush subscription? This will cancel all scheduled deliveries.")) {
+  const createTicket = async (event) => {
+    event.preventDefault();
+    setTicketMessage("");
+    setTicketsError("");
+    if (!ticketSubject.trim()) {
+      setTicketsError("Describe the issue so our team can help.");
       return;
     }
-
-    setSubscriptionError("");
-    setSubscriptionSuccess("");
-    setCancelSubmitting(true);
-
+    setTicketSubmitting(true);
     try {
-      const res = await fetch("/api/user/cancel-plan", {
-        method: "POST"
-      });
-
-      const data = await res.json();
-      if (res.ok) {
-        setUser(data.user);
-        setSubscriptionSuccess("Subscription cancelled. Active orders marked as cancelled.");
-        
-        // Refresh orders and refunds list
-        const profileRes = await fetch("/api/user/profile");
-        if (profileRes.ok) {
-          const profileData = await profileRes.json();
-          setOrders(profileData.orders || []);
-          setRefunds(profileData.refunds || []);
-        }
-
-        setTimeout(() => setSubscriptionSuccess(""), 4000);
-      } else {
-        setSubscriptionError(data.error || "Failed to cancel subscription.");
-      }
-    } catch (err) {
-      setSubscriptionError("Network error occurred.");
-    } finally {
-      setCancelSubmitting(false);
-    }
-  };
-
-  // Handle Pause Subscription
-  const handlePauseSubscription = async (e) => {
-    e.preventDefault();
-    setSubscriptionError("");
-    setSubscriptionSuccess("");
-    setPauseSubmitting(true);
-
-    try {
-      const res = await fetch("/api/user/pause-plan", {
+      const response = await fetch("/api/user/support", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ duration: pauseDuration, action: pauseAction })
+        body: JSON.stringify({ subject: ticketSubject.trim(), priority: ticketPriority }),
       });
-
-      const data = await res.json();
-      if (res.ok) {
-        setUser(data.user);
-        setShowPauseModal(false);
-        setSubscriptionSuccess("Vacation Mode activated. Your subscription is now paused.");
-        setTimeout(() => setSubscriptionSuccess(""), 4000);
-      } else {
-        setSubscriptionError(data.error || "Failed to pause subscription.");
-      }
-    } catch (err) {
-      setSubscriptionError("Network error occurred.");
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Your support request could not be sent.");
+      setTicketSubject("");
+      setTicketMessage("Your support request has been sent.");
+      await fetchTickets();
+    } catch (error) {
+      setTicketsError(error.message || "Your support request could not be sent.");
     } finally {
-      setPauseSubmitting(false);
+      setTicketSubmitting(false);
     }
   };
 
-  // Handle Resume Subscription
-  const handleResumeSubscription = async () => {
-    setSubscriptionError("");
-    setSubscriptionSuccess("");
-    setPauseSubmitting(true);
-
+  const signOut = async () => {
     try {
-      const res = await fetch("/api/user/resume-plan", {
-        method: "POST"
-      });
-
-      const data = await res.json();
-      if (res.ok) {
-        setUser(data.user);
-        setSubscriptionSuccess("Subscription plan resumed successfully! Welcome back.");
-        setTimeout(() => setSubscriptionSuccess(""), 4000);
-      } else {
-        setSubscriptionError(data.error || "Failed to resume subscription.");
-      }
-    } catch (err) {
-      setSubscriptionError("Network error occurred.");
-    } finally {
-      setPauseSubmitting(false);
+      const response = await fetch("/api/auth/logout", { method: "POST" });
+      if (!response.ok) throw new Error("Sign out failed. Please try again.");
+      router.push("/");
+      router.refresh();
+    } catch (error) {
+      setDashboardError(error.message);
     }
   };
 
-  const handleLogout = async () => {
+  const deleteAccount = async () => {
+    if (!window.confirm("Permanently delete your ClosetRush account? This cannot be undone.")) return;
+    setProfileDeleting(true);
+    setProfileError("");
     try {
-      const res = await fetch("/api/auth/logout", {
+      const response = await fetch("/api/user/profile", { method: "DELETE" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Your account could not be deleted.");
+      window.location.assign("/");
+    } catch (error) {
+      setProfileError(error.message || "Your account could not be deleted.");
+    } finally {
+      setProfileDeleting(false);
+    }
+  };
+
+  const updateLegacyRental = async (endpoint, body, successMessage) => {
+    if (user?.selectedPlan?.orderType === "BUY") return;
+    setRentalActionLoading(true);
+    setRentalActionError("");
+    setRentalActionMessage("");
+    try {
+      const response = await fetch(`/api/user/${endpoint}`, {
         method: "POST",
+        ...(body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}),
       });
-      if (res.ok) {
-        router.push("/");
-        router.refresh();
-      }
-    } catch (err) {
-      console.error("Logout failed:", err);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "The rental service could not be updated.");
+      if (data.user) setUser((current) => ({ ...current, ...data.user }));
+      setPauseEditorOpen(false);
+      setRentalActionMessage(successMessage);
+      await fetchRentals(rentalPage);
+    } catch (error) {
+      setRentalActionError(error.message || "The rental service could not be updated.");
+    } finally {
+      setRentalActionLoading(false);
     }
   };
 
-  // Helper to calculate days remaining for next swap (weekly: 7 days, monthly: 30 days)
-  const getSwapDaysRemaining = (startDateStr, subscriptionType, lastSwapDateStr) => {
-    const baseDateStr = lastSwapDateStr || startDateStr;
-    if (!baseDateStr) return 0;
-    const refDate = new Date(baseDateStr);
-    const today = new Date();
-    
-    const cycleDays = subscriptionType === "weekly" ? 7 : 30;
-    const diffTime = Math.abs(today - refDate);
-    const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
-    
-    const daysElapsedInCycle = diffDays % cycleDays;
-    const daysRemaining = cycleDays - daysElapsedInCycle;
-    
-    return daysRemaining;
+  const cancelLegacyRental = () => {
+    if (user?.selectedPlan?.orderType === "BUY") return;
+    if (!window.confirm("Cancel this existing rental service? This will not affect one-time purchase orders.")) return;
+    updateLegacyRental("cancel-plan", null, "Your rental cancellation request has been recorded.");
+  };
+
+  const requestOrderHelp = (order) => {
+    setTicketSubject(`Order ${order.bundleOrderId}: `);
+    setSelectedOrder(null);
+    chooseTab("support");
+  };
+
+  const renderPager = (page, totalPages, onPageChange) => totalPages > 1 && (
+    <div className={styles.pager}>
+      <button type="button" disabled={page <= 1} onClick={() => onPageChange(page - 1)}>
+        <ChevronLeft size={16} /> Previous
+      </button>
+      <span>Page {page} of {totalPages}</span>
+      <button type="button" disabled={page >= totalPages} onClick={() => onPageChange(page + 1)}>
+        Next <ChevronRight size={16} />
+      </button>
+    </div>
+  );
+
+  const renderOrderCard = (order) => {
+    const items = getLineItems(order);
+    const firstItem = items[0];
+    const fulfillment = getFulfillment(order);
+    const image = productImages[firstItem.productId];
+    const invoiceNumber = getInvoiceNumber(order);
+    return (
+      <article className={styles.orderCard} key={order._id}>
+        <div className={styles.orderImage}>
+          {image
+            ? <Image src={image} alt={firstItem.productName || "Bedding set"} width={72} height={78} sizes="72px" />
+            : <ShoppingBag size={26} strokeWidth={1.4} aria-hidden="true" />}
+        </div>
+        <div className={styles.orderMain}>
+          <div className={styles.orderMeta}>
+            <span>{order.bundleOrderId}</span>
+            <span>{formatDate(order.createdAt || order.startDate)}</span>
+          </div>
+          <h3>{firstItem.productName || order.bundleName}</h3>
+          <p className={styles.orderDescription}>
+            {collectionName(firstItem.collection)}
+            {firstItem.sizeId ? ` · ${String(firstItem.sizeId).toUpperCase()} bed` : ""}
+            {` · Qty ${firstItem.qty || 1}`}
+            {items.length > 1 ? ` · +${items.length - 1} more item${items.length > 2 ? "s" : ""}` : ""}
+          </p>
+          <div className={styles.orderPills}>
+            <span className={`${styles.statusPill} ${styles[fulfillment.state]}`}>{fulfillment.label}</span>
+            <span className={styles.paymentPill}>Payment · {getPaymentLabel(order)}</span>
+          </div>
+        </div>
+        <div className={styles.orderActions}>
+          <span className={styles.orderTotal}>{formatMoney(getPaidAmount(order))}</span>
+          <button type="button" className={styles.textButton} onClick={() => setSelectedOrder(order)}>
+            View order <ArrowRight size={15} />
+          </button>
+          {invoiceNumber && (
+            <a className={styles.textButton} href={`/api/user/quote/pdf?orderId=${encodeURIComponent(order._id)}`}>
+              <ArrowDownToLine size={15} /> Invoice
+            </a>
+          )}
+        </div>
+      </article>
+    );
   };
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-alabaster-linen flex items-center justify-center">
-        <div className="flex flex-col items-center gap-4">
-          <RefreshCw className="animate-spin h-10 w-10 text-linen-gold" />
-          <p className="text-charcoal-ink/60 font-bold text-sm tracking-wide">Loading your ClosetRush profile...</p>
-        </div>
-      </div>
+      <>
+        <Navbar forceSolid />
+        <main className={styles.loadingPage} aria-live="polite">
+          <LoaderCircle className={styles.spinner} size={26} />
+          <p>Opening your account…</p>
+        </main>
+        <Footer showWaitlist={false} />
+      </>
     );
   }
 
-  // Sidebar items definition
-  const sidebarItems = [
-    { id: "overview", name: "Overview", icon: User },
-    { id: "subscription", name: "Subscription Setup", icon: CreditCard },
-    { id: "invoices", name: "My Invoices", icon: FileText },
-    { id: "support", name: "Support Tickets", icon: HelpCircle },
-    { id: "profile", name: "Manage Profile", icon: Settings },
-  ];
-
-  // If corporate user, add Corporate Hub sidebar item
-  if (user?.accountType === "Commercial Partner") {
-    sidebarItems.splice(2, 0, { id: "corporate", name: "Corporate Hub", icon: Building });
+  if (dashboardError && !user) {
+    return (
+      <>
+        <Navbar forceSolid />
+        <main className={styles.loadingPage}>
+          <AlertCircle size={28} />
+          <p>{dashboardError}</p>
+          <button type="button" className={styles.primaryButton} onClick={() => { setLoading(true); fetchDashboard(); }}>Try again</button>
+        </main>
+        <Footer showWaitlist={false} />
+      </>
+    );
   }
 
+  const visibleNav = hasLegacyRentals
+    ? [...navItems.slice(0, 2), { id: "legacy-rentals", label: "Legacy Rentals", icon: RotateCcw }, ...navItems.slice(2)]
+    : navItems;
+  const addressCard = addressText || "";
+
   return (
-    <div className="min-h-screen bg-alabaster-linen text-charcoal-ink font-sans pb-16 antialiased">
-      <Navbar forceSolid={true} />
-      
-      {/* Header spacing */}
-      <div className="pt-28 pb-6 bg-charcoal-ink text-white border-b border-charcoal-ink/08">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-serif font-bold text-alabaster-linen">Customer Dashboard</h1>
-            <p className="text-alabaster-linen/60 text-xs sm:text-sm mt-1 font-semibold">
-              Manage plans, check sheet swaps, and update profile
-            </p>
+    <>
+      <Navbar forceSolid />
+      <main className={styles.dashboard}>
+        <header className={styles.accountHeader}>
+          <div className={styles.accountHeaderInner}>
+            <div>
+              <p className={styles.eyebrow}>YOUR ACCOUNT</p>
+              <h1>Hello, {user?.name?.trim().split(/\s+/)[0] || "there"}.</h1>
+              <p className={styles.headerMessage}>Your favourite place to slow down and settle in.</p>
+            </div>
+            <div className={styles.headerIdentity}>
+              <span className={styles.avatar}>{user?.name?.charAt(0)?.toUpperCase() || "C"}</span>
+              <span><strong>{user?.name}</strong><small>{user?.email}</small></span>
+            </div>
           </div>
-          
-          <div className="flex items-center gap-3">
-            <span className="text-2xs font-bold px-3 py-1.5 rounded-none bg-charcoal-ink border border-alabaster-linen/15 text-linen-gold uppercase tracking-wider flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 fill-current" />
-              {user?.accountType}
-            </span>
-            <button
-              onClick={handleLogout}
-              className="px-4 py-2 border border-alabaster-linen/20 rounded-none text-xs font-bold text-alabaster-linen/70 hover:border-alabaster-linen hover:bg-alabaster-linen hover:text-charcoal-ink transition-all cursor-pointer"
-            >
-              Sign Out
-            </button>
+        </header>
+
+        {dashboardError && (
+          <div className={styles.inlineError} role="alert">
+            <AlertCircle size={17} /> {dashboardError}
+            <button type="button" onClick={() => setDashboardError("")} aria-label="Dismiss error"><X size={16} /></button>
           </div>
+        )}
+
+        <div className={styles.mobileNav}>
+          <label htmlFor="account-section">Account section</label>
+          <select id="account-section" value={activeTab} onChange={(event) => event.target.value === "signout" ? signOut() : chooseTab(event.target.value)}>
+            {visibleNav.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+            <option value="signout">Sign out</option>
+          </select>
         </div>
-      </div>
 
-      {/* Main Grid Content */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          
-          {/* Sidebar Menu */}
-          <div className="lg:col-span-3 bg-white border border-charcoal-ink/10 rounded-none p-6 shadow-sm space-y-2">
-            <div className="flex items-center gap-3 pb-6 border-b border-charcoal-ink/08 mb-4">
-              <div className="w-12 h-12 rounded-none bg-linen-gold/10 border border-linen-gold/20 text-linen-gold flex items-center justify-center font-bold text-lg font-serif">
-                {user?.name ? user.name.charAt(0).toUpperCase() : "U"}
-              </div>
-              <div className="overflow-hidden">
-                <h4 className="font-bold text-charcoal-ink leading-tight truncate">{user?.name}</h4>
-                <p className="text-charcoal-ink/40 text-2xs truncate font-bold uppercase tracking-wider mt-0.5">{user?.email}</p>
-              </div>
-            </div>
-
-            {sidebarItems.map((item) => {
-              const IconComp = item.icon;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => {
-                    setActiveTab(item.id);
-                    setProfileError("");
-                    setProfileSuccess("");
-                    setTicketError("");
-                    setTicketSuccess("");
-                    setQuoteError("");
-                    setQuoteSuccess("");
-                    setSubscriptionError("");
-                    setSubscriptionSuccess("");
-                  }}
-                  className={`w-full flex items-center gap-3.5 px-4.5 py-3 rounded-none text-xs font-bold uppercase tracking-wider text-left transition-all duration-200 cursor-pointer ${
-                    activeTab === item.id
-                      ? "bg-charcoal-ink text-alabaster-linen"
-                      : "text-charcoal-ink/60 hover:bg-alabaster-linen hover:text-charcoal-ink"
-                  }`}
-                >
-                  <IconComp className="w-4.5 h-4.5 shrink-0" />
-                  <span>{item.name}</span>
-                </button>
-              );
-            })}
-
-            {/* DOWNLOAD PWA APP BUTTON */}
-            <div className="pt-4 mt-4 border-t border-charcoal-ink/10">
-              <button
-                onClick={() => {
-                  if (window.deferredPrompt) {
-                    window.deferredPrompt.prompt();
-                    window.deferredPrompt.userChoice.then((choiceResult) => {
-                      if (choiceResult.outcome === 'accepted') {
-                        console.log('User accepted the install prompt');
-                      }
-                      window.deferredPrompt = null;
-                    });
-                  } else {
-                    alert("App is already installed or your browser doesn't support PWA installation.");
-                  }
-                }}
-                className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer shadow-sm"
-              >
-                <ArrowRight className="w-4 h-4 rotate-90" />
-                Install PWA App
-              </button>
-            </div>
-            
-            {/* ENABLE PUSH NOTIFICATIONS */}
-            <PushNotificationManager />
-          </div>
-
-          {/* Main Dashboard Screen Panel */}
-          <div className="lg:col-span-9 bg-white border border-charcoal-ink/10 rounded-none p-6 sm:p-8 shadow-sm min-h-[500px]">
-            
-            {/* OVERVIEW TAB */}
-            {activeTab === "overview" && (
-              <div className="space-y-8 animate-fade-in">
-                
-                {/* Greeting */}
-                <div>
-                  <h2 className="text-xl sm:text-2xl font-bold font-serif text-charcoal-ink tracking-tight">
-                    Hello, {user?.name.split(" ")[0]}!
-                  </h2>
-                  <p className="text-charcoal-ink/60 text-xs sm:text-sm mt-0.5 font-medium">
-                    Here's a summary of your ClosetRush plan and sheet deliveries.
-                  </p>
-                </div>
-
-                {/* Active Refund Notification */}
-                {refunds.length > 0 && (
-                  <div className="bg-[#FCFBF9] border border-charcoal-ink/10 p-6 rounded-none shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4 animate-fade-in border-l-4 border-l-[#05D4B5]">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className={`px-2 py-0.5 rounded-none text-[9px] font-black uppercase tracking-widest ${
-                          refunds[0].status === "PENDING" ? "bg-amber-500/10 text-amber-600 border border-amber-500/20" :
-                          refunds[0].status === "REFUNDED" ? "bg-emerald-500/10 text-emerald-600 border border-emerald-500/20" :
-                          "bg-rose-500/10 text-rose-600 border border-rose-500/20"
-                        }`}>
-                          Refund {refunds[0].status}
-                        </span>
-                        <span className="text-[10px] text-charcoal-ink/40 font-bold uppercase tracking-wider">Security Deposit Claim</span>
-                      </div>
-                      <h4 className="font-extrabold text-sm text-charcoal-ink">
-                        {refunds[0].status === "PENDING" && "Linen Return & Deposit Refund is Pending"}
-                        {refunds[0].status === "REFUNDED" && "Security Deposit Refund Completed"}
-                        {refunds[0].status === "REJECTED" && "Refund Request Rejected"}
-                      </h4>
-                      <p className="text-3xs text-charcoal-ink/60 font-semibold leading-relaxed max-w-2xl">
-                        {refunds[0].status === "PENDING" && `Your subscription to "${refunds[0].planName}" has been cancelled. Our logistics team will collect the sheets soon. Once inspected, your deposit of ₹${refunds[0].depositAmount} will be refunded.`}
-                        {refunds[0].status === "REFUNDED" && `Your security deposit of ₹${refunds[0].depositAmount} was successfully refunded on ${formatDate(refunds[0].refundedAt)}. Transaction Reference: ${refunds[0].transactionId || "Direct Gateway Transfer"}.`}
-                        {refunds[0].status === "REJECTED" && `Your refund claim for "${refunds[0].planName}" was rejected. Please contact our support desk for further dispute clarification.`}
-                      </p>
-                    </div>
-                    {refunds[0].status === "PENDING" && (
-                      <span className="text-2xs font-mono font-black text-amber-600 animate-pulse bg-amber-50 px-3 py-1.5 border border-amber-200 shrink-0">
-                        PENDING COLLECT
-                      </span>
-                    )}
-                  </div>
-                )}
-
-                {/* Sub & Status Grid */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  
-                  {/* Subscription card */}
-                  <div className="bg-charcoal-ink text-white rounded-none p-6 shadow-sm relative overflow-hidden flex flex-col justify-between min-h-[220px]">
-                    
-                    <div>
-                      <div className="flex items-center justify-between mb-4">
-                        <span className="text-white/40 text-2xs uppercase tracking-widest font-bold">
-                          {user?.selectedPlan?.orderType === "BUY" ? "Purchased Collection" : "Current Service Plan"}
-                        </span>
-                        {(() => {
-                          const pStart = user?.selectedPlan?.startDate ? new Date(user.selectedPlan.startDate) : null;
-                          let pEnd = user?.selectedPlan?.endDate ? new Date(user.selectedPlan.endDate) : null;
-                          if (!pEnd && pStart) {
-                            pEnd = new Date(pStart);
-                            const dur = (user.selectedPlan.duration || "").toLowerCase();
-                            if (dur.includes("3 month")) pEnd.setMonth(pEnd.getMonth() + 3);
-                            else if (dur.includes("6 month")) pEnd.setMonth(pEnd.getMonth() + 6);
-                            else if (dur.includes("12 month")) pEnd.setFullYear(pEnd.getFullYear() + 1);
-                            else pEnd.setMonth(pEnd.getMonth() + 1);
-                          }
-                          const isExpired = pEnd && new Date() > pEnd;
-
-                          return (
-                            <span className={`px-2 py-0.5 rounded-none text-3xs font-bold uppercase tracking-wider ${
-                              user?.selectedPlan?.planName 
-                                ? (user.selectedPlan.isPaused 
-                                    ? "bg-amber-500/20 text-amber-400 border border-amber-500/30 animate-pulse" 
-                                    : isExpired 
-                                    ? "bg-rose-500/30 text-rose-200 border border-rose-500/40 font-black"
-                                    : "bg-white/10 text-white border border-white/20")
-                                : "bg-white/05 text-white/50 border border-white/10"
-                            }`}>
-                              {user?.selectedPlan?.planName 
-                                ? (user.selectedPlan.orderType === "BUY" 
-                                    ? "OWNED" 
-                                    : (user.selectedPlan.isPaused 
-                                        ? "PAUSED" 
-                                        : isExpired 
-                                        ? "EXPIRED" 
-                                        : "ACTIVE")) 
-                                : "INACTIVE"}
-                            </span>
-                          );
-                        })()}
-                      </div>
-                      
-                      {user?.selectedPlan?.planName ? (
-                        <div>
-                          <h3 className="text-xl sm:text-2xl font-bold font-serif text-white">{user.selectedPlan.planName}</h3>
-                          <p className="text-white/70 text-xs font-semibold mt-1 flex items-center gap-1.5">
-                            <span className="w-1.5 h-1.5 rounded-full bg-linen-gold"></span>
-                            {(() => {
-                              const bType = (user.selectedPlan.bedType || "").toLowerCase();
-                              if (bType.includes("single")) return "Single Bed Size";
-                              if (bType.includes("double")) return "Double Bed Size";
-                              return "Corporate Custom Setup";
-                            })()}
-                            {" • "}
-                            <span className="text-linen-gold font-extrabold uppercase">
-                              {user.selectedPlan.orderType === "BUY" ? (user.selectedPlan.itemTier === "PREMIUM" ? "Premium Tier" : "Basic Tier") : (user.selectedPlan.subscriptionType === "weekly" ? "Weekly Change" : "Monthly Kit")}
-                            </span>
-                          </p>
-                          <div className="mt-4 flex items-baseline gap-1.5">
-                            <span className="text-2xl sm:text-3xl font-bold font-serif text-white">₹{user.selectedPlan.price}</span>
-                            <span className="text-white/50 text-xs font-medium">
-                              {user.selectedPlan.orderType === "BUY" ? "One-Time" : `/${user.selectedPlan.duration}`}
-                            </span>
-                          </div>
-                          {user.selectedPlan.isPaused && (
-                            <p className="text-[10px] text-amber-400 font-bold mt-2 uppercase tracking-wide">
-                              ⏸️ Vacation Pause Active until {formatDate(user.selectedPlan.pausedUntil)}
-                            </p>
-                          )}
-                          {(() => {
-                            const pStart = user.selectedPlan.startDate ? new Date(user.selectedPlan.startDate) : new Date();
-                            const dur = (user.selectedPlan.duration || "").toLowerCase();
-                            let pEnd = null;
-
-                            if (dur.includes("3 month") || dur.includes("quarterly")) {
-                              pEnd = new Date(pStart);
-                              pEnd.setMonth(pEnd.getMonth() + 3);
-                            } else if (dur.includes("6 month")) {
-                              pEnd = new Date(pStart);
-                              pEnd.setMonth(pEnd.getMonth() + 6);
-                            } else if (dur.includes("9 month")) {
-                              pEnd = new Date(pStart);
-                              pEnd.setMonth(pEnd.getMonth() + 9);
-                            } else if (dur.includes("12 month") || dur.includes("yearly") || dur.includes("annual")) {
-                              pEnd = new Date(pStart);
-                              pEnd.setFullYear(pEnd.getFullYear() + 1);
-                            } else if (user.selectedPlan.endDate) {
-                              pEnd = new Date(user.selectedPlan.endDate);
-                            } else {
-                              pEnd = new Date(pStart);
-                              pEnd.setMonth(pEnd.getMonth() + 1);
-                            }
-
-                            const isExpired = pEnd && new Date() > pEnd;
-                            const depositVal = Number(user.selectedPlan.securityDeposit || 0);
-
-                            return (
-                              <div className="mt-3 pt-3 border-t border-white/10 space-y-2">
-                                <div className="flex justify-between items-center text-xs">
-                                  <span className="text-white/60 font-semibold">Next Billing Date:</span>
-                                  <span className={`font-extrabold px-2 py-0.5 rounded text-2xs uppercase ${isExpired ? "bg-rose-500/20 text-rose-300 border border-rose-500/30" : "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"}`}>
-                                    {isExpired ? `Expired (${formatDate(pEnd)})` : pEnd ? formatDate(pEnd) : "—"}
-                                  </span>
-                                </div>
-                                <div className="mt-2 space-y-2">
-                                  {isExpired ? (
-                                    <button
-                                      onClick={() => handleSelectPlan(user.selectedPlan.bedType || "single", user.selectedPlan.planName, user.selectedPlan.price, user.selectedPlan.duration || "1 Month")}
-                                      className="w-full py-2.5 px-4 rounded-none font-extrabold text-xs uppercase tracking-widest transition-all flex items-center justify-center gap-2 cursor-pointer bg-linen-gold hover:bg-white hover:text-charcoal-ink text-white shadow-lg"
-                                    >
-                                      <CreditCard className="w-4 h-4" />
-                                      Renew Now — Pay Next Cycle (₹{user.selectedPlan.price})
-                                    </button>
-                                  ) : (
-                                    <div className="w-full py-2.5 px-4 rounded-none font-bold text-2xs uppercase tracking-widest bg-emerald-500/10 text-emerald-300 border border-emerald-500/20 flex items-center justify-center gap-2">
-                                      <CheckCircle className="w-3.5 h-3.5 text-emerald-400" />
-                                      Prepaid Active Until {pEnd ? formatDate(pEnd) : "—"}
-                                    </div>
-                                  )}
-                                  <button
-                                    onClick={handleCancelSubscription}
-                                    className="w-full py-2 px-4 rounded-none bg-rose-500/20 hover:bg-rose-500 text-rose-200 hover:text-white border border-rose-500/30 font-bold text-2xs uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                    Cancel Subscription{depositVal > 0 ? ` & Claim ₹${depositVal} Deposit` : ""}
-                                  </button>
-                                </div>
-                              </div>
-                            );
-                          })()}
-                          <div className="mt-2.5 text-[10px] text-white/50 space-y-0.5 border-t border-white/10 pt-2 font-semibold">
-                            <p>GST (18%): ₹{user.selectedPlan.gst || 0} {user.selectedPlan.orderType !== "BUY" && `• Deposit: ₹${Number(user.selectedPlan.securityDeposit || 0)}`}</p>
-                            <p className="font-extrabold text-linen-gold">Total Amount Paid: ₹{user.selectedPlan.totalPrice !== undefined ? user.selectedPlan.totalPrice : user.selectedPlan.price}</p>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="py-2">
-                          <h3 className="text-lg font-bold font-serif text-white/90">No Plan Selected</h3>
-                          <p className="text-white/60 text-xs mt-1 leading-relaxed">
-                            Subscribe now to receive professional organic sheet cleaning delivered straight to your home.
-                          </p>
-                        </div>
-                      )}
-                    </div>
- 
-                    <div className="mt-6 pt-4 border-t border-white/10 flex items-center justify-between">
-                      {user?.selectedPlan?.planName ? (
-                        <>
-                          <span className="text-white/40 text-2xs font-semibold">
-                            {user.selectedPlan.orderType === "BUY" ? "Purchased on " : "Started "}
-                            {formatDate(user.selectedPlan.startDate)}
-                          </span>
-                          <button 
-                            onClick={() => setActiveTab("subscription")}
-                            className="text-linen-gold hover:text-white font-bold text-2xs flex items-center gap-1 cursor-pointer transition-colors"
-                          >
-                            Manage Setup <ChevronRight className="w-3.5 h-3.5" />
-                          </button>
-                        </>
-                      ) : (
-                        <button
-                          onClick={() => setActiveTab("subscription")}
-                          className="w-full py-2.5 rounded-none bg-linen-gold hover:bg-white hover:text-charcoal-ink text-white font-bold text-xs uppercase tracking-widest transition-all flex items-center justify-center gap-1 cursor-pointer"
-                        >
-                          Choose Bed Plan <ArrowRight className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
- 
-                  {/* Hygiene Swap / Purchase Delivery Tracker Card */}
-                  <div className="bg-white border border-charcoal-ink/10 rounded-none p-6 shadow-sm flex flex-col justify-between min-h-[220px]">
-                    {user?.selectedPlan?.orderType === "BUY" ? (
-                      <div>
-                        <div className="flex items-center gap-2 mb-4">
-                          <div className="p-1.5 rounded-none bg-linen-gold/10 text-linen-gold">
-                            <Package className="w-4.5 h-4.5" />
-                          </div>
-                          <h4 className="font-extrabold text-charcoal-ink text-sm">Purchase Dispatch Details</h4>
-                        </div>
-                        <div className="space-y-3 font-semibold text-xs text-charcoal-ink/70">
-                          <p>
-                            Order Type: <strong className="text-charcoal-ink uppercase">One-Time Buy</strong>
-                          </p>
-                          <p>
-                            Your purchased sheets will be delivered vacuum-sealed. Direct sales are yours permanently and do not require swaps.
-                          </p>
-                          <p className="text-[10px] text-charcoal-ink/40">
-                            Packaging process: Thermodynamic Sanitized & Sealed wrapper.
-                          </p>
-                        </div>
-                      </div>
-                    ) : (
-                      <div>
-                        <div className="flex items-center gap-2 mb-4">
-                          <div className="p-1.5 rounded-none bg-linen-gold/10 text-linen-gold">
-                            <RefreshCw className="w-4.5 h-4.5" />
-                          </div>
-                          <h4 className="font-extrabold text-charcoal-ink text-sm">Sheet Swap Cycle</h4>
-                        </div>
- 
-                        {user?.selectedPlan?.planName ? (() => {
-                          const pStart = user?.selectedPlan?.startDate ? new Date(user.selectedPlan.startDate) : null;
-                          let pEnd = user?.selectedPlan?.endDate ? new Date(user.selectedPlan.endDate) : null;
-                          if (!pEnd && pStart) {
-                            pEnd = new Date(pStart);
-                            const dur = (user.selectedPlan.duration || "").toLowerCase();
-                            if (dur.includes("3 month")) pEnd.setMonth(pEnd.getMonth() + 3);
-                            else if (dur.includes("6 month")) pEnd.setMonth(pEnd.getMonth() + 6);
-                            else if (dur.includes("12 month")) pEnd.setFullYear(pEnd.getFullYear() + 1);
-                            else pEnd.setMonth(pEnd.getMonth() + 1);
-                          }
-                          const isExpired = pEnd && new Date() > pEnd;
-
-                          if (isExpired) {
-                            return (
-                              <div className="p-3.5 bg-rose-50/70 border border-rose-200 rounded-none text-left space-y-1.5">
-                                <div className="flex items-center gap-1.5 text-rose-700 font-extrabold text-xs">
-                                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-                                  <span>Plan Expired (Swap Services Paused)</span>
-                                </div>
-                                <p className="text-[11px] text-rose-900/70 font-semibold leading-relaxed">
-                                  Your subscription cycle ended on {formatDate(pEnd)}. Automated sheet swap deliveries are currently paused.
-                                </p>
-                                <p className="text-[10px] text-rose-600 font-bold">
-                                  Please renew your subscription to resume automated deliveries.
-                                </p>
-                              </div>
-                            );
-                          }
-
-                          return (
-                            <div>
-                              <div className="flex justify-between items-baseline mb-2">
-                                <span className="text-charcoal-ink/50 text-xs font-semibold">Next sheets delivery in</span>
-                                <span className="text-lg font-black text-charcoal-ink">{getSwapDaysRemaining(user.selectedPlan.startDate, user.selectedPlan.subscriptionType, user.selectedPlan.lastSwapDate)} Days</span>
-                              </div>
-                              
-                              {/* Progress bar */}
-                              <div className="w-full bg-charcoal-ink/08 rounded-none h-2 overflow-hidden">
-                                <div 
-                                  className="bg-linen-gold h-2 rounded-none transition-all duration-500" 
-                                  style={{ width: `${Math.max(10, Math.min(100, ((user.selectedPlan.subscriptionType === "weekly" ? 7 : 30) - getSwapDaysRemaining(user.selectedPlan.startDate, user.selectedPlan.subscriptionType, user.selectedPlan.lastSwapDate)) / (user.selectedPlan.subscriptionType === "weekly" ? 7 : 30) * 100))}%` }}
-                                ></div>
-                              </div>
-                              <p className="text-charcoal-ink/40 text-[10px] mt-2 font-medium">
-                                {user.selectedPlan.subscriptionType === "weekly"
-                                  ? "Weekly premium swap is scheduled. Our staff will swap and strip your bedding."
-                                  : "Auto monthly kit swap is scheduled. Leave used sheets in our ClosetRush bags."}
-                              </p>
-                            </div>
-                          );
-                        })() : (
-                          <div className="py-2 text-center">
-                            <Clock className="w-8 h-8 text-charcoal-ink/20 mx-auto mb-2" />
-                            <p className="text-charcoal-ink/40 text-2xs leading-relaxed max-w-[200px] mx-auto">
-                              Setup a bed sheet plan to start your regular monthly delivery timeline.
-                            </p>
-                          </div>
-                        )}
-                      </div>
-                    )}
- 
-                    <div className="mt-4 pt-3.5 border-t border-charcoal-ink/08 flex items-center justify-between">
-                      <span className="text-charcoal-ink/40 text-2xs font-semibold">Delivery address:</span>
-                      <span className="text-charcoal-ink font-bold text-2xs max-w-[150px] truncate" title={user?.address || "No address entered"}>
-                        {user?.address || "Enter Address"}
-                      </span>
-                    </div>
-                  </div>
- 
-                </div>
- 
-                {/* Delivery Timeline / Steps Tracker */}
-                {user?.selectedPlan?.planName && (() => {
-                  const activeOrder = orders.find(o => o.status === "ACTIVE" || o.status === "DELIVERED");
-                  const activeBundle = activeOrder ? bundles.find(b => b.orderId === activeOrder._id?.toString() || b.orderId === activeOrder._id) : null;
-                  const bundleStatus = activeBundle?.status || null;
-                  
-                  // Determine step completion based on real bundle status
-                  const step1Done = true; // order is placed
-                  const step2Done = bundleStatus && ["READY_TO_DISPATCH", "DISPATCHED", "DELIVERED", "COLLECTED", "SENT_TO_LAUNDRY", "IN_LAUNDRY", "COMPLETED"].includes(bundleStatus);
-                  const step3Done = bundleStatus && ["DISPATCHED", "DELIVERED", "COLLECTED", "SENT_TO_LAUNDRY", "IN_LAUNDRY", "COMPLETED"].includes(bundleStatus);
-                  const step4Done = bundleStatus && ["DELIVERED", "COLLECTED", "SENT_TO_LAUNDRY", "IN_LAUNDRY", "COMPLETED"].includes(bundleStatus);
-
-                  return (
-                  <div className="bg-alabaster-linen rounded-none p-6 border border-charcoal-ink/10">
-                    <div className="flex items-center justify-between mb-4">
-                      <h4 className="font-extrabold text-charcoal-ink text-sm">
-                        {user.selectedPlan.orderType === "BUY" ? "Your Purchase Progress" : "Your Delivery Progress"}
-                      </h4>
-                      {activeBundle && (
-                        <span className="text-[10px] font-black uppercase tracking-wider bg-charcoal-ink text-white px-2.5 py-1 flex items-center gap-1.5">
-                          <Package className="w-3 h-3" />
-                          {activeBundle.bundleId}
-                        </span>
-                      )}
-                    </div>
-                    
-                    <div className="grid grid-cols-1 md:grid-cols-4 gap-6 relative">
-                      {/* Step 1: Order Confirmed */}
-                      <div className="flex gap-3 items-start relative z-10">
-                        <div className={`w-7 h-7 rounded-none flex items-center justify-center font-bold text-xs shrink-0 shadow-xs ${step1Done ? "bg-linen-gold text-white" : "bg-charcoal-ink/08 text-charcoal-ink/40"}`}>
-                          {step1Done ? <Check className="w-4 h-4" /> : "01"}
-                        </div>
-                        <div>
-                          <p className={`text-xs font-bold ${step1Done ? "text-charcoal-ink" : "text-charcoal-ink/40"}`}>
-                            {user.selectedPlan.orderType === "BUY" ? "Order Confirmed" : "Subscription Created"}
-                          </p>
-                          <p className="text-charcoal-ink/40 text-3xs font-semibold mt-0.5">Activated on {formatDate(user.selectedPlan.startDate)}</p>
-                        </div>
-                      </div>
- 
-                      {/* Step 2: Bundle Packed */}
-                      <div className="flex gap-3 items-start relative z-10">
-                        <div className={`w-7 h-7 rounded-none flex items-center justify-center font-bold text-xs shrink-0 ${step2Done ? "bg-linen-gold text-white shadow-xs" : "bg-linen-gold/10 text-linen-gold border border-linen-gold/20"}`}>
-                          {step2Done ? <Check className="w-4 h-4" /> : "02"}
-                        </div>
-                        <div>
-                          <p className={`text-xs font-bold ${step2Done ? "text-charcoal-ink" : "text-charcoal-ink/60"}`}>
-                            Bundle Packed
-                          </p>
-                          <p className="text-charcoal-ink/40 text-3xs font-semibold mt-0.5">
-                            {step2Done ? "Vacuum sealed & ready" : "Awaiting warehouse packing"}
-                          </p>
-                        </div>
-                      </div>
-  
-                      {/* Step 3: Dispatched */}
-                      <div className="flex gap-3 items-start relative z-10">
-                        <div className={`w-7 h-7 rounded-none flex items-center justify-center font-bold text-xs shrink-0 ${step3Done ? "bg-linen-gold text-white shadow-xs" : "bg-charcoal-ink/08 text-charcoal-ink/40"}`}>
-                          {step3Done ? <Check className="w-4 h-4" /> : "03"}
-                        </div>
-                        <div>
-                          <p className={`text-xs font-bold ${step3Done ? "text-charcoal-ink" : "text-charcoal-ink/40"}`}>
-                            Dispatched
-                          </p>
-                          <p className={`text-3xs font-semibold mt-0.5 ${step3Done ? "text-charcoal-ink/40" : "text-charcoal-ink/30"}`}>
-                            {step3Done ? "Out for delivery" : "Pending dispatch from warehouse"}
-                          </p>
-                        </div>
-                      </div>
-
-                      {/* Step 4: Delivered */}
-                      <div className="flex gap-3 items-start relative z-10">
-                        <div className={`w-7 h-7 rounded-none flex items-center justify-center font-bold text-xs shrink-0 ${step4Done ? "bg-emerald-500 text-white shadow-xs" : "bg-charcoal-ink/08 text-charcoal-ink/40"}`}>
-                          {step4Done ? <Check className="w-4 h-4" /> : "04"}
-                        </div>
-                        <div>
-                          <p className={`text-xs font-bold ${step4Done ? "text-emerald-600" : "text-charcoal-ink/40"}`}>
-                            Delivered
-                          </p>
-                          <p className={`text-3xs font-semibold mt-0.5 ${step4Done ? "text-emerald-500/70" : "text-charcoal-ink/30"}`}>
-                            {step4Done ? "Successfully delivered to you" : "Awaiting delivery"}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                  );
-                })()}
-
-                {/* Recent Orders List */}
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h4 className="font-bold text-charcoal-ink text-xs uppercase tracking-widest flex items-center gap-2">
-                      <FileText className="w-4.5 h-4.5 text-charcoal-ink/50" />
-                      Fresh Sheet Delivery Orders
-                    </h4>
-                    <span className="text-charcoal-ink/40 text-2xs font-semibold">{orders.length} total orders</span>
-                  </div>
-
-                  {orders.length > 0 ? (
-                    <div className="border border-charcoal-ink/10 rounded-none overflow-hidden overflow-x-auto shadow-sm">
-                      <table className="w-full text-left text-xs min-w-[750px]">
-                        <thead className="bg-alabaster-linen text-charcoal-ink/60 font-bold uppercase tracking-widest text-3xs border-b border-charcoal-ink/10">
-                          <tr>
-                            <th className="py-3.5 px-4">Order ID</th>
-                            <th className="py-3.5 px-4">Bundle Item</th>
-                            <th className="py-3.5 px-4">Bundle ID</th>
-                            <th className="py-3.5 px-4">Type</th>
-                            <th className="py-3.5 px-4">Logistics</th>
-                            <th className="py-3.5 px-4">Status</th>
-                            <th className="py-3.5 px-4 text-right">Price</th>
-                            <th className="py-3.5 px-4 text-center">Invoice</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 font-medium">
-                          {orders.map((order) => {
-                            const matchedBundle = bundles.find(b => b.orderId === order._id?.toString() || b.orderId === order._id);
-                            const logisticsLabel = matchedBundle ? matchedBundle.status.replace(/_/g, " ") : null;
-                            const logisticsColor = matchedBundle ? (
-                              matchedBundle.status === "DELIVERED" || matchedBundle.status === "COMPLETED" ? "bg-emerald-50 text-emerald-600 border-emerald-200" :
-                              matchedBundle.status === "DISPATCHED" ? "bg-teal-50 text-teal-700 border-teal-200" :
-                              matchedBundle.status === "READY_TO_DISPATCH" ? "bg-indigo-50 text-indigo-700 border-indigo-200" :
-                              matchedBundle.status === "SENT_TO_LAUNDRY" || matchedBundle.status === "IN_LAUNDRY" ? "bg-amber-50 text-amber-700 border-amber-200" :
-                              "bg-slate-50 text-slate-600 border-slate-200"
-                            ) : null;
-                            return (
-                            <tr key={order._id} className="hover:bg-slate-50/50">
-                              <td className="py-3.5 px-4 font-bold text-charcoal-ink">{order.bundleOrderId}</td>
-                              <td className="py-3.5 px-4 text-charcoal-ink/70">{order.bundleName}</td>
-                              <td className="py-3.5 px-4">
-                                {matchedBundle ? (
-                                  <span className="font-mono font-bold text-charcoal-ink text-[10px] bg-charcoal-ink/05 border border-charcoal-ink/10 px-2 py-0.5 inline-flex items-center gap-1">
-                                    <Package className="w-3 h-3 text-linen-gold" />
-                                    {matchedBundle.bundleId}
-                                  </span>
-                                ) : (
-                                  <span className="text-charcoal-ink/30 text-[10px] italic font-semibold">Pending</span>
-                                )}
-                              </td>
-                              <td className="py-3.5 px-4">
-                                <span className={`px-2 py-0.5 rounded-none text-3xs font-extrabold tracking-wider uppercase border ${
-                                  order.orderType === "BUY"
-                                    ? "bg-purple-50 text-purple-650 border-purple-200"
-                                    : "bg-blue-50 text-blue-650 border-blue-200"
-                                }`}>
-                                  {order.orderType || "RENT"}
-                                </span>
-                              </td>
-                              <td className="py-3.5 px-4">
-                                {matchedBundle ? (
-                                  <span className={`px-2 py-0.5 rounded-none text-3xs font-extrabold tracking-wider uppercase border inline-flex items-center gap-1 ${logisticsColor}`}>
-                                    <Truck className="w-3 h-3" />
-                                    {logisticsLabel}
-                                  </span>
-                                ) : (
-                                  <span className="text-charcoal-ink/30 text-[10px] italic font-semibold">—</span>
-                                )}
-                              </td>
-                              <td className="py-3.5 px-4">
-                                <span className={`px-2 py-0.5 rounded-none text-3xs font-bold tracking-wider uppercase inline-block border ${
-                                  order.status === "ACTIVE" 
-                                    ? "bg-linen-gold/10 text-linen-gold border-linen-gold/20"
-                                    : order.status === "DELIVERED"
-                                    ? "bg-emerald-55/10 text-emerald-600 border border-emerald-500/20"
-                                    : order.status === "CANCELLED"
-                                    ? "bg-red-50 text-red-650 border border-red-150"
-                                    : "bg-amber-50 text-amber-600 border border-amber-100"
-                                }`}>
-                                  {order.status}
-                                </span>
-                              </td>
-                              <td className="py-3.5 px-4 text-right font-bold text-charcoal-ink">₹{order.finalPrice}</td>
-                              <td className="py-3.5 px-4 text-center">
-                                {order.invoiceNumber && (
-                                  <p className="mb-1 text-[9px] font-mono font-bold text-charcoal-ink/45">{order.invoiceNumber}</p>
-                                )}
-                                <a
-                                  href={`/api/user/quote/pdf?orderId=${order._id}`}
-                                  aria-label={`Download invoice for ${order.bundleOrderId}`}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 text-3xs font-extrabold uppercase bg-charcoal-ink hover:bg-linen-gold text-white hover:text-charcoal-ink tracking-wider transition-colors duration-200"
-                                >
-                                  <FileText className="w-3 h-3" /> PDF
-                                </a>
-                              </td>
-                            </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  ) : (
-                    <div className="text-center py-12 border border-dashed border-charcoal-ink/15 rounded-none bg-alabaster-linen/30">
-                      <Package className="w-8 h-8 text-charcoal-ink/20 mx-auto mb-2" />
-                      <p className="text-charcoal-ink/40 text-xs font-semibold uppercase tracking-wider">No fresh sheet swap orders recorded yet.</p>
-                    </div>
-                  )}
-                </div>
-
-              </div>
-            )}
-
-            {/* INVOICES TAB */}
-            {activeTab === "invoices" && (
-              <div className="space-y-6 animate-fade-in">
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-                  <div>
-                    <h2 className="text-xl sm:text-2xl font-bold font-serif text-charcoal-ink tracking-tight">My Invoices</h2>
-                    <p className="mt-1 text-xs font-medium text-slate-500">Download invoices for your current and previous purchases or subscriptions.</p>
-                  </div>
-                  <span className="w-fit border border-charcoal-ink/10 bg-alabaster-linen px-3 py-1 text-2xs font-bold uppercase tracking-wider text-charcoal-ink/55">{orders.length} total orders</span>
-                </div>
-
-                {orders.length > 0 ? (
-                  <div className="space-y-3">
-                    {orders.map((order) => (
-                      <article key={order._id} className="flex flex-col gap-4 border border-charcoal-ink/10 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-                        <div className="min-w-0">
-                          <div className="mb-2 flex flex-wrap items-center gap-2">
-                            <span className="font-mono text-[10px] font-bold text-charcoal-ink/55">{order.invoiceNumber || "Invoice available"}</span>
-                            <span className={`border px-2 py-0.5 text-3xs font-extrabold uppercase tracking-wider ${order.orderType === "BUY" ? "border-purple-200 bg-purple-50 text-purple-700" : "border-blue-200 bg-blue-50 text-blue-700"}`}>{order.orderType === "BUY" ? "Purchase" : "Subscription"}</span>
-                            <span className="border border-charcoal-ink/10 bg-alabaster-linen px-2 py-0.5 text-3xs font-bold uppercase text-charcoal-ink/55">{order.status}</span>
-                          </div>
-                          <h3 className="truncate text-sm font-bold text-charcoal-ink">{order.bundleName}</h3>
-                          <p className="mt-1 text-xs font-medium text-slate-500">Order {order.bundleOrderId} · {formatDate(order.startDate || order.createdAt)} · ₹{Number(order.finalPrice || order.totalAmount || 0).toLocaleString("en-IN")}</p>
-                        </div>
-                        <a
-                          href={`/api/user/quote/pdf?orderId=${order._id}`}
-                          aria-label={`Download invoice for ${order.bundleOrderId}`}
-                          className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 bg-charcoal-ink px-4 py-3 text-xs font-bold uppercase tracking-wider text-white transition-colors hover:bg-linen-gold hover:text-charcoal-ink"
-                        >
-                          <FileText className="h-4 w-4" /> Download PDF
-                        </a>
-                      </article>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="border border-dashed border-charcoal-ink/15 bg-alabaster-linen/30 py-16 text-center">
-                    <FileText className="mx-auto mb-3 h-9 w-9 text-charcoal-ink/20" />
-                    <h3 className="text-sm font-bold text-charcoal-ink">No invoices yet</h3>
-                    <p className="mx-auto mt-1 max-w-sm text-xs font-medium text-slate-500">Your invoice will appear here after a purchase or subscription payment is confirmed.</p>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* SUBSCRIPTION SETUP TAB */}
-            {activeTab === "subscription" && (
-              <div className="space-y-8 animate-fade-in">
-                
-                <div>
-                  <h2 className="text-xl sm:text-2xl font-bold font-serif text-charcoal-ink tracking-tight">
-                    Manage Bed Sheet Subscription
-                  </h2>
-                  <p className="text-charcoal-ink/65 text-xs sm:text-sm mt-0.5 font-medium">
-                    Modify your active subscription, upgrade to other packages, or cancel your active deliveries.
-                  </p>
-                </div>
-
-                {subscriptionSuccess && (
-                  <div className="p-4 rounded-none bg-emerald-50 text-emerald-600 border border-emerald-100 text-xs font-semibold flex items-center gap-2">
-                    <CheckCircle className="w-5 h-5 shrink-0 text-emerald-500" />
-                    {subscriptionSuccess}
-                  </div>
-                )}
-
-                {subscriptionError && (
-                  <div className="p-4 rounded-none bg-red-50 text-red-600 border border-red-100 text-xs font-semibold flex items-center gap-2">
-                    <AlertCircle className="w-5 h-5 shrink-0 text-red-500" />
-                    {subscriptionError}
-                  </div>
-                )}
-
-                {/* Current Active Plan Box */}
-                {user?.selectedPlan?.planName ? (
-                  <div className="bg-white rounded-none p-6 border border-charcoal-ink/10 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-linen-gold text-2xs uppercase tracking-widest font-bold bg-linen-gold/10 px-2.5 py-1 border border-linen-gold/20">
-                          Active Plan
-                        </span>
-                        {user.selectedPlan.isPaused && (
-                          <span className="text-amber-600 text-2xs uppercase tracking-widest font-bold bg-amber-50 px-2.5 py-1 border border-amber-200">
-                            PAUSED
-                          </span>
-                        )}
-                      </div>
-                      <h3 className="text-lg sm:text-xl font-serif font-bold text-charcoal-ink mt-3">
-                        {user.selectedPlan.planName} ({user.selectedPlan.bedType === "single" ? "Single Bed" : "Double Bed"})
-                      </h3>
-                      <p className="text-charcoal-ink/60 text-xs mt-1 leading-normal">
-                        Subscribed at ₹{user.selectedPlan.price} / {user.selectedPlan.duration} • Option: <span className="font-extrabold uppercase text-linen-gold">{user.selectedPlan.subscriptionType === "weekly" ? "Weekly Change Service" : "Monthly Kit Delivery"}</span>.
-                      </p>
-                      <p className="text-charcoal-ink/40 text-[10px] mt-1 font-semibold">
-                        GST: ₹{user.selectedPlan.gst || 0} • Deposit: ₹{user.selectedPlan.securityDeposit || 0} • Upfront Paid: <span className="font-extrabold text-charcoal-ink">₹{user.selectedPlan.totalPrice}</span>.
-                        {user.selectedPlan.subscriptionType === "weekly" ? " Swaps repeat every 7 days (Weekly)." : " Swaps repeat every 30 days (Monthly)."}
-                      </p>
-                      {user.selectedPlan.isPaused && (
-                        <p className="text-3xs text-amber-600 font-bold uppercase mt-2">
-                          Vacation mode resumes automatically on {formatDate(user.selectedPlan.pausedUntil)} ({user.selectedPlan.pauseDuration}) • Action: {user.selectedPlan.pauseAction === "pickup" ? "Linen collection requested" : "Keep sheets at home"}.
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="flex flex-wrap gap-3">
-                      <button
-                        onClick={() => handleSelectPlan(user.selectedPlan.bedType || "single", user.selectedPlan.planName, user.selectedPlan.price, user.selectedPlan.duration || "1 Month")}
-                        className="px-5 py-3 rounded-none bg-linen-gold hover:bg-charcoal-ink text-white font-bold text-xs uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
-                      >
-                        <CreditCard className="w-4 h-4" />
-                        Renew Plan (Pay Next Cycle)
-                      </button>
-                      {user.selectedPlan.isPaused ? (
-                        <button
-                          onClick={handleResumeSubscription}
-                          disabled={pauseSubmitting}
-                          className="px-5 py-3 rounded-none bg-[#05D4B5] hover:bg-charcoal-ink hover:text-white text-white font-bold text-xs uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                        >
-                          <RefreshCw className="w-4 h-4 animate-spin-once" />
-                          {pauseSubmitting ? "Resuming..." : "Resume Subscription"}
-                        </button>
-                      ) : (
-                        <button
-                          onClick={() => setShowPauseModal(true)}
-                          disabled={pauseSubmitting}
-                          className="px-5 py-3 rounded-none bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-700 font-bold text-xs uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                        >
-                          <Clock className="w-4 h-4" />
-                          Pause Plan (Vacation)
-                        </button>
-                      )}
-                      <button
-                        onClick={handleCancelSubscription}
-                        disabled={cancelSubmitting}
-                        className="px-5 py-3 rounded-none bg-red-50 hover:bg-red-100 border border-red-200 text-red-600 font-bold text-xs uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                        {cancelSubmitting ? "Cancelling..." : "Cancel Subscription"}
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="bg-amber-50/50 rounded-none p-6 border border-amber-100 flex items-start gap-4 animate-fade-in">
-                    <ShieldAlert className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-                    <div>
-                      <h4 className="font-bold text-amber-800 text-xs uppercase tracking-wide">No Active Subscription</h4>
-                      <p className="text-amber-700/80 text-xs mt-1 leading-relaxed">
-                        Your ClosetRush deliveries are currently inactive. Please choose one of the options below to get fresh bed sheets delivered monthly.
-                      </p>
-                    </div>
-                  </div>
-                )}
-
-                {/* Available Plans Selector */}
-                {!user?.selectedPlan?.planName && (() => {
-                  const singlePlans = dbPlans.filter(p => p.bedType === "single").sort((a, b) => a.price - b.price);
-                  const doublePlans = dbPlans.filter(p => p.bedType === "double").sort((a, b) => a.price - b.price);
-
-                  if (singlePlans.length === 0 && doublePlans.length === 0) {
-                    return (
-                      <div className="text-center py-10 border border-charcoal-ink/10 rounded-none bg-white p-6.5 shadow-sm">
-                        <Package className="w-8 h-8 text-charcoal-ink/30 mx-auto mb-3" />
-                        <h4 className="font-serif font-bold text-charcoal-ink text-sm">No subscription plans available</h4>
-                        <p className="text-charcoal-ink/65 text-xs mt-1">Please configure subscription plans in the admin dashboard.</p>
-                      </div>
-                    );
-                  }
-
-                  return (
-                    <div>
-                      <h4 className="font-bold text-charcoal-ink text-xs uppercase tracking-widest mb-6 flex items-center gap-2">
-                        <TrendingUp className="w-4.5 h-4.5 text-charcoal-ink/50" />
-                        Choose Your Plan
-                      </h4>
-                      
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                        {/* Single Bed Option Card */}
-                        <div className="bg-white border border-charcoal-ink/10 rounded-none p-6.5 shadow-sm hover:border-linen-gold transition-all flex flex-col justify-between">
-                          <div>
-                            <div className="flex justify-between items-start mb-4">
-                              <div>
-                                <span className="text-charcoal-ink/40 text-3xs font-black uppercase tracking-wider block mb-1">Standard Options</span>
-                                <h4 className="font-serif font-bold text-charcoal-ink text-lg">Single Bed Plans</h4>
-                              </div>
-                            </div>
-                            
-                            <div className="space-y-3 mb-6">
-                              {singlePlans.map((p, idx) => (
-                                <div key={idx} className="flex items-center justify-between p-3.5 bg-alabaster-linen hover:bg-white rounded-none border border-charcoal-ink/05 hover:border-charcoal-ink/15 transition-all">
-                                  <div>
-                                    <span className="font-bold text-charcoal-ink text-xs block">{p.name}</span>
-                                    <span className="text-[10px] text-charcoal-ink/50 font-semibold truncate max-w-[160px] inline-block">
-                                      Deposit: ₹{p.securityDeposit || p.depositAmount} (Refundable)
-                                    </span>
-                                  </div>
-                                  <div className="flex items-center gap-2">
-                                    <div className="text-right">
-                                      <span className="font-bold text-charcoal-ink text-xs block">₹{p.price}/mo</span>
-                                      <span className="text-[9px] text-teal-650 font-bold block">+₹{p.securityDeposit || p.depositAmount} Dep</span>
-                                    </div>
-                                    <button
-                                      onClick={() => handleSelectPlan("single", p.name, Number(p.price), p.duration || "1 Month")}
-                                      disabled={planSubmitting}
-                                      className="py-1.5 px-3.5 rounded-none bg-charcoal-ink hover:bg-linen-gold text-white font-bold text-[10px] uppercase tracking-widest transition-all cursor-pointer disabled:opacity-50"
-                                    >
-                                      Select
-                                    </button>
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Double Bed Option Card */}
-                        <div className="bg-white border border-charcoal-ink/10 rounded-none p-6.5 shadow-sm hover:border-linen-gold transition-all flex flex-col justify-between">
-                          <div>
-                            <div className="flex justify-between items-start mb-4">
-                              <div>
-                                <span className="text-charcoal-ink/40 text-3xs font-black uppercase tracking-wider block mb-1">Family Options</span>
-                                <h4 className="font-serif font-bold text-charcoal-ink text-lg">Double Bed Plans</h4>
-                              </div>
-                            </div>
-
-                            <div className="space-y-3 mb-6">
-                              {doublePlans.map((p, idx) => (
-                                <div key={idx} className="flex items-center justify-between p-3.5 bg-alabaster-linen hover:bg-white rounded-none border border-charcoal-ink/05 hover:border-charcoal-ink/15 transition-all">
-                                  <div>
-                                    <span className="font-bold text-charcoal-ink text-xs block">{p.name}</span>
-                                    <span className="text-[10px] text-charcoal-ink/50 font-semibold truncate max-w-[160px] inline-block">
-                                      Deposit: ₹{p.securityDeposit || p.depositAmount} (Refundable)
-                                    </span>
-                                  </div>
-                                  <div className="flex items-center gap-2">
-                                    <div className="text-right">
-                                      <span className="font-bold text-charcoal-ink text-xs block">₹{p.price}/mo</span>
-                                      <span className="text-[9px] text-teal-650 font-bold block">+₹{p.securityDeposit || p.depositAmount} Dep</span>
-                                    </div>
-                                    <button
-                                      onClick={() => handleSelectPlan("double", p.name, Number(p.price), p.duration || "1 Month")}
-                                      disabled={planSubmitting}
-                                      className="py-1.5 px-3.5 rounded-none bg-charcoal-ink hover:bg-linen-gold text-white font-bold text-[10px] uppercase tracking-widest transition-all cursor-pointer disabled:opacity-50"
-                                    >
-                                      Select
-                                    </button>
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })()}
-
-                {/* B2B Upgrade Banner */}
-                {user?.accountType !== "Commercial Partner" && (
-                  <div className="bg-linen-gold/05 border border-linen-gold/25 rounded-none p-6.5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6">
-                    <div className="space-y-1">
-                      <span className="text-linen-gold text-3xs uppercase tracking-widest font-bold block">Running a Hotel, PG, or Airbnb?</span>
-                      <h4 className="font-serif font-bold text-charcoal-ink text-base sm:text-lg">Upgrade to Commercial Account</h4>
-                      <p className="text-charcoal-ink/60 text-xs leading-relaxed max-w-lg">
-                        Get discounted volume rates, unlimited bulk sheet inventory, priority delivery slots, and automated monthly billing.
-                      </p>
-                    </div>
-                    
-                    <button
-                      onClick={() => {
-                        setActiveTab("profile");
-                        setProfileSuccess("Toggle your Account Type to Commercial Partner below and click Save.");
-                      }}
-                      className="px-5 py-3 rounded-none bg-charcoal-ink hover:bg-linen-gold text-white font-bold text-xs uppercase tracking-widest transition-all flex items-center gap-1.5 shrink-0 cursor-pointer"
-                    >
-                      B2B Setup <ArrowRight className="w-4 h-4" />
-                    </button>
-                  </div>
-                )}
-
-              </div>
-            )}
-
-            {/* B2B CORPORATE HUB TAB */}
-            {activeTab === "corporate" && user?.accountType === "Commercial Partner" && (
-              <div className="space-y-8 animate-fade-in">
-                
-                <div>
-                  <h2 className="text-xl sm:text-2xl font-bold font-serif text-charcoal-ink tracking-tight flex items-center gap-2">
-                    <Building className="w-6 h-6 text-linen-gold" />
-                    Commercial Partner Hub
-                  </h2>
-                  <p className="text-charcoal-ink/65 text-xs sm:text-sm mt-0.5 font-medium">
-                    Configure custom bulk rates, calculate billing estimations, and check quote request status.
-                  </p>
-                </div>
-
-                {quoteSuccess && (
-                  <div className="p-4 rounded-none bg-emerald-50 text-emerald-600 border border-emerald-100 text-xs font-semibold flex items-center gap-2">
-                    <CheckCircle className="w-5 h-5 shrink-0 text-emerald-500" />
-                    {quoteSuccess}
-                  </div>
-                )}
-
-                {quoteError && (
-                  <div className="p-4 rounded-none bg-red-50 text-red-600 border border-red-100 text-xs font-semibold flex items-center gap-2">
-                    <AlertCircle className="w-5 h-5 shrink-0 text-red-500" />
-                    {quoteError}
-                  </div>
-                )}
-
-
-
-                {/* Submitted Quotes list */}
-                <div className="space-y-4 pt-4">
-                  <h4 className="font-bold text-charcoal-ink text-xs uppercase tracking-widest">Quote History</h4>
-                  
-                  {quotes.length > 0 ? (
-                    <div className="border border-charcoal-ink/10 rounded-none overflow-hidden overflow-x-auto">
-                      <table className="w-full text-left text-xs min-w-[700px]">
-                        <thead className="bg-alabaster-linen text-charcoal-ink/65 font-bold uppercase tracking-wider text-3xs border-b border-charcoal-ink/10">
-                          <tr>
-                            <th className="py-3 px-4">Business</th>
-                            <th className="py-3 px-4">Setup</th>
-                            <th className="py-3 px-4">Properties</th>
-                            <th className="py-3 px-4">Beds</th>
-                            <th className="py-3 px-4">Price</th>
-                            <th className="py-3 px-4">Status</th>
-                            <th className="py-3 px-4 text-right">Actions</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 font-medium">
-                          {quotes.map((quote) => (
-                            <tr key={quote._id} className="hover:bg-slate-50/50">
-                              <td className="py-3.5 px-4 font-bold text-[#0F172A]">{quote.businessName}</td>
-                              <td className="py-3.5 px-4 text-slate-655">{quote.bundleSelections}</td>
-                              <td className="py-3.5 px-4 text-center text-slate-600">{quote.propertiesCount || quote.roomsCount || 0}</td>
-                              <td className="py-3.5 px-4 text-center text-slate-600">{quote.unitsCount || quote.bedsCount || 0}</td>
-                              <td className="py-3.5 px-4 font-black text-[#0F172A]">
-                                {quote.priceQuote > 0 ? (
-                                  <div className="space-y-0.5">
-                                    <span className="text-linen-gold font-extrabold block">₹{quote.priceQuote}</span>
-                                    <span className="text-[9px] text-slate-400 block font-normal">Final Quote</span>
-                                  </div>
-                                ) : (
-                                  <div className="space-y-0.5">
-                                    <span>₹{quote.estimatedTotal}</span>
-                                    <span className="text-[9px] text-slate-400 block font-normal">Estimated</span>
-                                  </div>
-                                )}
-                              </td>
-                              <td className="py-3.5 px-4">
-                                <span className={`px-2.5 py-0.5 rounded-none text-3xs font-bold tracking-wider uppercase border ${
-                                  quote.status === "PENDING"
-                                    ? "bg-amber-50 text-amber-600 border-amber-100"
-                                    : quote.status === "ACCEPTED"
-                                    ? "bg-purple-50 text-purple-600 border-purple-100"
-                                    : quote.status === "QUOTE SENT"
-                                    ? "bg-blue-50 text-blue-600 border-blue-100"
-                                    : quote.status === "PAID" || quote.status === "CONFIRMED"
-                                    ? "bg-emerald-50 text-emerald-600 border-emerald-100"
-                                    : "bg-slate-100 text-slate-600 border-slate-200"
-                                }`}>
-                                  {quote.status}
-                                </span>
-                              </td>
-                              <td className="py-3.5 px-4 text-right">
-                                <div className="flex gap-2 justify-end">
-                                  {quote.status === "QUOTE SENT" && (
-                                    <button
-                                      onClick={() => handleUpdateUserQuoteStatus(quote._id, "ACCEPTED")}
-                                      className="py-1 px-2.5 bg-linen-gold text-charcoal-ink font-bold text-[9px] uppercase tracking-wider hover:bg-charcoal-ink hover:text-white transition-all cursor-pointer"
-                                    >
-                                      Accept Proposal
-                                    </button>
-                                  )}
-                                  {quote.status === "ACCEPTED" && (
-                                    <button
-                                      onClick={() => {
-                                        const choice = confirm("Proceeding to payment gateway simulation. Click OK to Pay, Cancel to trigger Failed Payment.");
-                                        if (choice) {
-                                          handleUpdateUserQuoteStatus(quote._id, "CONFIRMED");
-                                          alert("Simulated B2B Payment Success! Status updated to Confirmed.");
-                                        } else {
-                                          alert("Simulated B2B Payment Failed.");
-                                        }
-                                      }}
-                                      className="py-1 px-2.5 bg-emerald-600 text-white font-bold text-[9px] uppercase tracking-wider hover:bg-emerald-700 transition-all cursor-pointer"
-                                    >
-                                      Pay Now
-                                    </button>
-                                  )}
-                                  {["CONFIRMED", "PAID"].includes(quote.status) && (
-                                    <span className="text-[10px] text-emerald-600 font-bold flex items-center gap-1">
-                                      <Check className="w-3.5 h-3.5" /> Order Confirmed
-                                    </span>
-                                  )}
-                                  {quote.status === "PENDING" && (
-                                    <span className="text-[9px] text-slate-400 font-bold uppercase tracking-wider">Awaiting Review</span>
-                                  )}
-                                </div>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  ) : (
-                    <div className="text-center py-10 border border-dashed border-charcoal-ink/15 rounded-none bg-alabaster-linen/30">
-                      <Building className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                      <p className="text-slate-400 text-xs font-semibold">No submitted quotation requests found.</p>
-                    </div>
-                  )}
-                </div>
-
-              </div>
-            )}
-
-            {/* SUPPORT TICKETS TAB */}
-            {activeTab === "support" && (
-              <div className="space-y-8 animate-fade-in">
-                
-                <div>
-                  <h2 className="text-xl sm:text-2xl font-bold font-serif text-charcoal-ink tracking-tight">
-                    Support Ticket Desk
-                  </h2>
-                  <p className="text-slate-500 text-xs sm:text-sm mt-0.5 font-medium">
-                    Submit concerns regarding torn sheets, schedule swaps modifications, or other service errors.
-                  </p>
-                </div>
-
-                {ticketSuccess && (
-                  <div className="p-4 rounded-none bg-emerald-50 text-emerald-600 border border-emerald-100 text-xs font-semibold flex items-center gap-2">
-                    <CheckCircle className="w-5 h-5 shrink-0 text-emerald-500" />
-                    {ticketSuccess}
-                  </div>
-                )}
-
-                {ticketError && (
-                  <div className="p-4 rounded-none bg-red-50 text-red-600 border border-red-100 text-xs font-semibold flex items-center gap-2">
-                    <AlertCircle className="w-5 h-5 shrink-0 text-red-500" />
-                    {ticketError}
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-                  {/* Create support ticket */}
-                  <form onSubmit={handleTicketSubmit} className="lg:col-span-6 space-y-4">
-                    <h4 className="font-extrabold text-charcoal-ink text-sm">Open a Ticket</h4>
-                    
-                    <div>
-                      <label className="block text-3xs font-black text-charcoal-ink/50 uppercase tracking-wider mb-1.5">What is the issue / request?</label>
-                      <textarea
-                        required
-                        value={ticketSubject}
-                        onChange={(e) => setTicketSubject(e.target.value)}
-                        placeholder="Detail your request (e.g. Delivery sheets are dirty, need emergency swap...)"
-                        rows="4"
-                        className="w-full p-4 bg-white border border-charcoal-ink/15 rounded-none text-charcoal-ink text-xs focus:outline-none focus:border-linen-gold resize-none font-semibold"
-                      ></textarea>
-                    </div>
-
-                    <div>
-                      <label className="block text-3xs font-black text-charcoal-ink/50 uppercase tracking-wider mb-1.5">Priority Level</label>
-                      <select
-                        value={ticketPriority}
-                        onChange={(e) => setTicketPriority(e.target.value)}
-                        className="w-full px-4 py-3 bg-white border border-charcoal-ink/15 rounded-none text-charcoal-ink text-xs focus:outline-none focus:border-linen-gold font-bold"
-                      >
-                        <option value="LOW">Low (General queries)</option>
-                        <option value="MEDIUM">Medium (Scheduled swap edits)</option>
-                        <option value="HIGH">High (Defect bedding, torn sheets)</option>
-                        <option value="CRITICAL">Critical (Delivery error / urgent)</option>
-                      </select>
-                    </div>
-
-                    <button
-                      type="submit"
-                      disabled={ticketSubmitting}
-                      className="w-full py-3.5 rounded-none bg-charcoal-ink hover:bg-linen-gold text-white font-bold text-xs uppercase tracking-widest transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-                    >
-                      {ticketSubmitting ? "Submitting Ticket..." : "Submit Ticket"}
-                    </button>
-                  </form>
-
-                  {/* List of past tickets */}
-                  <div className="lg:col-span-6 space-y-4">
-                    <h4 className="font-extrabold text-charcoal-ink text-sm">Active Tickets</h4>
-                    
-                    {tickets.length > 0 ? (
-                      <div className="space-y-3 max-h-[350px] overflow-y-auto pr-1">
-                        {tickets.map((t) => (
-                          <div key={t._id} className="p-4 bg-alabaster-linen border border-charcoal-ink/08 rounded-none hover:border-charcoal-ink/15 transition-all">
-                            <div className="flex justify-between items-start gap-3">
-                              <span className="text-[10px] bg-charcoal-ink/05 text-charcoal-ink/60 font-bold px-2 py-0.5 border border-charcoal-ink/08">
-                                {t.ticketId}
-                              </span>
-                              <div className="flex gap-2">
-                                <span className={`px-2 py-0.5 rounded-none text-[9px] font-bold uppercase border tracking-wider ${
-                                  t.priority === "CRITICAL"
-                                    ? "bg-red-50 text-red-700 border-red-200"
-                                    : t.priority === "HIGH"
-                                    ? "bg-amber-50 text-amber-700 border-amber-200"
-                                    : "bg-slate-100 text-slate-700 border-slate-200"
-                                }`}>
-                                  {t.priority}
-                                </span>
-                                <span className={`px-2 py-0.5 rounded-none text-[9px] font-bold uppercase border tracking-wider ${
-                                  t.status === "OPEN"
-                                    ? "bg-linen-gold/10 text-linen-gold border-linen-gold/20"
-                                    : "bg-slate-200 text-slate-600 border-slate-300"
-                                }`}>
-                                  {t.status}
-                                </span>
-                              </div>
-                            </div>
-                            
-                            <p className="text-xs font-bold text-charcoal-ink mt-3 leading-relaxed">
-                              {t.subject}
-                            </p>
-                            <p className="text-[10px] text-charcoal-ink/40 font-semibold mt-2.5">
-                              Created {formatDate(t.createdAt)}
-                            </p>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="text-center py-12 border border-dashed border-charcoal-ink/15 rounded-none bg-alabaster-linen/30">
-                        <HelpCircle className="w-8 h-8 text-charcoal-ink/20 mx-auto mb-2" />
-                        <p className="text-slate-400 text-xs font-semibold">No open support tickets.</p>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-              </div>
-            )}
-
-            {/* EDIT PROFILE TAB */}
-            {activeTab === "profile" && (
-              <div className="space-y-8 animate-fade-in">
-                
-                <div>
-                  <h2 className="text-xl sm:text-2xl font-bold font-serif text-charcoal-ink tracking-tight">
-                    Manage Profile Details
-                  </h2>
-                  <p className="text-slate-500 text-xs sm:text-sm mt-0.5 font-medium">
-                    Keep your contact email, delivery address, and account category types accurate.
-                  </p>
-                </div>
-
-                {profileSuccess && (
-                  <div className="p-4 rounded-none bg-emerald-50 text-emerald-600 border border-emerald-100 text-xs font-semibold flex items-center gap-2">
-                    <CheckCircle className="w-5 h-5 shrink-0 text-emerald-500" />
-                    {profileSuccess}
-                  </div>
-                )}
-
-                {profileError && (
-                  <div className="p-4 rounded-none bg-red-50 text-red-600 border border-red-100 text-xs font-semibold flex items-center gap-2">
-                    <AlertCircle className="w-5 h-5 shrink-0 text-red-500" />
-                    {profileError}
-                  </div>
-                )}
-
-                <form onSubmit={handleProfileUpdate} className="space-y-5 max-w-2xl">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                    {/* Full Name */}
-                    <div>
-                      <label className="block text-3xs font-black text-charcoal-ink/50 uppercase tracking-wider mb-2">Full Name</label>
-                      <div className="relative">
-                        <span className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-charcoal-ink/40">
-                          <User className="w-4 h-4" />
-                        </span>
-                        <input
-                          type="text"
-                          required
-                          value={profileForm.name}
-                          onChange={(e) => setProfileForm({...profileForm, name: e.target.value})}
-                          placeholder="Your full name"
-                          className="w-full pl-11 pr-4 py-3.5 bg-white border border-charcoal-ink/15 rounded-none text-charcoal-ink focus:outline-none focus:border-linen-gold text-xs font-semibold"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Email address */}
-                    <div>
-                      <label className="block text-3xs font-black text-charcoal-ink/50 uppercase tracking-wider mb-2">Email Address</label>
-                      <div className="relative">
-                        <span className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-charcoal-ink/40">
-                          <Mail className="w-4 h-4" />
-                        </span>
-                        <input
-                          type="email"
-                          required
-                          value={profileForm.email}
-                          onChange={(e) => setProfileForm({...profileForm, email: e.target.value})}
-                          placeholder="Your email address"
-                          className="w-full pl-11 pr-4 py-3.5 bg-white border border-charcoal-ink/15 rounded-none text-charcoal-ink focus:outline-none focus:border-linen-gold text-xs font-semibold"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                    {/* Mobile number */}
-                    <div>
-                      <label className="block text-3xs font-black text-charcoal-ink/50 uppercase tracking-wider mb-2">Mobile Number</label>
-                      <div className="relative">
-                        <span className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-charcoal-ink/40">
-                          <Phone className="w-4 h-4" />
-                        </span>
-                        <input
-                          type="tel"
-                          required
-                          pattern="[0-9]{10}"
-                          maxLength="10"
-                          value={profileForm.mobile}
-                          onChange={(e) => setProfileForm({...profileForm, mobile: e.target.value.replace(/\D/g, "")})}
-                          placeholder="10-digit mobile number (Required)"
-                          className="w-full pl-11 pr-4 py-3.5 bg-white border border-charcoal-ink/15 rounded-none text-charcoal-ink focus:outline-none focus:border-linen-gold text-xs font-bold"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Account Type Category */}
-                    <div>
-                      <label className="block text-3xs font-black text-charcoal-ink/50 uppercase tracking-wider mb-2">Account Category</label>
-                      <div className="relative">
-                        <span className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-charcoal-ink/40">
-                          <Building className="w-4 h-4" />
-                        </span>
-                        <select
-                          value={profileForm.accountType}
-                          onChange={(e) => setProfileForm({...profileForm, accountType: e.target.value})}
-                          className="w-full pl-11 pr-4 py-3.5 bg-white border border-charcoal-ink/15 rounded-none text-charcoal-ink focus:outline-none focus:border-linen-gold text-xs font-bold"
-                        >
-                          <option value="Individual User">Individual User (Single customer)</option>
-                          <option value="Commercial Partner">Commercial Partner (B2B business)</option>
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Complete Address */}
-                  <div>
-                    <label className="block text-3xs font-black text-charcoal-ink/50 uppercase tracking-wider mb-2">Complete Delivery Address</label>
-                    <div className="relative">
-                      <span className="absolute top-4 left-4 text-charcoal-ink/40">
-                        <MapPin className="w-4 h-4" />
-                      </span>
-                      <textarea
-                        value={profileForm.address}
-                        onChange={(e) => setProfileForm({...profileForm, address: e.target.value})}
-                        placeholder="Complete address (room, building, sector, city, state, pin)"
-                        rows="3"
-                        className="w-full pl-11 pr-4 py-3.5 bg-white border border-charcoal-ink/15 rounded-none text-charcoal-ink focus:outline-none focus:border-linen-gold text-xs font-semibold resize-none"
-                      ></textarea>
-                    </div>
-                  </div>
-
+        <div className={styles.layout}>
+          <aside className={styles.sidebar} aria-label="Account navigation">
+            <nav className={styles.sideNav}>
+              {visibleNav.map((item) => {
+                const Icon = item.icon;
+                return (
                   <button
-                    type="submit"
-                    disabled={profileSaving}
-                    className="py-3.5 px-8 rounded-none bg-charcoal-ink hover:bg-linen-gold text-white font-bold text-xs uppercase tracking-widest transition-all cursor-pointer disabled:opacity-50"
+                    className={`${styles.navItem} ${activeTab === item.id ? styles.navActive : ""}`}
+                    key={item.id}
+                    type="button"
+                    onClick={() => chooseTab(item.id)}
+                    aria-current={activeTab === item.id ? "page" : undefined}
                   >
-                    {profileSaving ? "Saving details..." : "Save Changes"}
+                    <Icon size={17} strokeWidth={1.7} /> {item.label}
                   </button>
-                </form>
+                );
+              })}
+              <button className={styles.navItem} type="button" onClick={signOut}>
+                <LogOut size={17} strokeWidth={1.7} /> Sign Out
+              </button>
+            </nav>
+            <div className={styles.accountTools}>
+              <p className={styles.eyebrow}>ACCOUNT TOOLS</p>
+              <InstallPWA />
+              <PushNotificationManager />
+            </div>
+          </aside>
 
-                {/* DANGER ZONE: DELETE ACCOUNT */}
-                <div className="pt-8 border-t border-charcoal-ink/10 max-w-2xl">
-                  <div className="bg-red-50/60 border border-red-200/80 p-6 rounded-none space-y-4">
-                    <div>
-                      <h3 className="text-sm font-bold text-red-900 uppercase tracking-wider flex items-center gap-2">
-                        <AlertTriangle className="w-4 h-4 text-red-600" />
-                        Danger Zone: Delete Account
-                      </h3>
-                      <p className="text-xs text-red-700/80 mt-1 font-medium leading-relaxed">
-                        Permanently remove your account and personal profile data from ClosetRush.
-                        <br />
-                        <span className="font-bold text-red-900">Note:</span> Account deletion is only allowed if you have no active subscription plan or running orders.
-                      </p>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={handleDeleteAccount}
-                      disabled={deletingAccount}
-                      className="py-3 px-6 bg-red-600 hover:bg-red-700 text-white font-bold text-xs uppercase tracking-widest transition-all cursor-pointer disabled:opacity-50 shadow-xs"
-                    >
-                      {deletingAccount ? "Deleting Account..." : "Delete Account"}
-                    </button>
-                  </div>
+          <section className={styles.content} aria-live="polite">
+            {activeTab === "overview" && (
+              <div className={styles.sectionStack}>
+                <div className={styles.sectionIntro}>
+                  <p className={styles.eyebrow}>A LITTLE SPACE, JUST FOR YOU</p>
+                  <h2>Your account, at a glance.</h2>
+                  <p>Everything you love, and every order, all in one place.</p>
                 </div>
 
+                <div className={styles.statGrid}>
+                  <StatCard label="Purchases" value={stats.purchaseOrders} icon={ShoppingBag} />
+                  <StatCard label="In progress" value={stats.inProgress} icon={Truck} />
+                  <StatCard label="Delivered" value={stats.delivered} icon={CheckCircle2} />
+                  <button className={styles.statCard} type="button" onClick={() => chooseTab("returns")}>
+                    <span className={styles.statIcon}><RotateCcw size={18} /></span>
+                    <span className={styles.statLabel}>Returns & refunds</span>
+                    <strong className={styles.statLink}>Get support <ArrowRight size={15} /></strong>
+                  </button>
+                </div>
+
+                {stats.purchaseOrders === 0 ? (
+                  <div className={styles.emptyState}>
+                    <span className={styles.emptyMark}><House size={27} strokeWidth={1.4} /></span>
+                    <p className={styles.eyebrow}>A FRESH START</p>
+                    <h3>Your next favourite set is out there.</h3>
+                    <p>When you place an order, its details and delivery progress will live here.</p>
+                    <Link href="/shop" className={styles.primaryButton}>Explore collections <ArrowRight size={16} /></Link>
+                  </div>
+                ) : (
+                  <>
+                    <div className={styles.blockHeading}>
+                      <div><p className={styles.eyebrow}>RECENT ACTIVITY</p><h3>Recent orders</h3></div>
+                      <button className={styles.textButton} type="button" onClick={() => chooseTab("orders")}>All orders <ArrowRight size={15} /></button>
+                    </div>
+                    {ordersLoading ? <LoadingMessage label="Loading recent orders…" /> :
+                      ordersError ? <ErrorMessage message={ordersError} onRetry={() => fetchOrders(orderPage)} /> :
+                        <div className={styles.orderList}>{orders.slice(0, 3).map(renderOrderCard)}</div>}
+                    {orders[0] && (
+                      <div className={styles.progressCard}>
+                        <div className={styles.progressHeading}>
+                          <div><p className={styles.eyebrow}>ORDER PROGRESS</p><h3>{orders[0].bundleOrderId}</h3></div>
+                          <span className={`${styles.statusPill} ${styles[getFulfillment(orders[0]).state]}`}>
+                            {getFulfillment(orders[0]).label}
+                          </span>
+                        </div>
+                        <OrderTimeline order={orders[0]} />
+                        <button type="button" className={styles.textButton} onClick={() => setSelectedOrder(orders[0])}>Order details <ArrowRight size={15} /></button>
+                      </div>
+                    )}
+                  </>
+                )}
+
+                <div className={styles.overviewLower}>
+                  <div className={styles.addressSummary}>
+                    <div className={styles.blockHeading}>
+                      <div><p className={styles.eyebrow}>DELIVERY</p><h3>Saved address</h3></div>
+                      <button className={styles.iconButton} type="button" onClick={() => chooseTab("addresses")} aria-label="Edit saved address"><Pencil size={16} /></button>
+                    </div>
+                    {addressCard
+                      ? <p>{addressCard}</p>
+                      : <p>No saved delivery address yet.</p>}
+                  </div>
+                  <div className={styles.invoiceShortcut}>
+                    <span className={styles.statIcon}><FileText size={18} /></span>
+                    <div><p className={styles.eyebrow}>YOUR PAPER TRAIL</p><h3>Invoices, ready when you are.</h3></div>
+                    <button type="button" className={styles.textButton} onClick={() => chooseTab("invoices")}>View invoices <ArrowRight size={15} /></button>
+                  </div>
+                </div>
               </div>
             )}
 
-          </div>
+            {activeTab === "orders" && (
+              <div className={styles.sectionStack}>
+                <SectionHeading eyebrow="YOUR PURCHASES" title="My orders" description="A record of the sets you’ve made your own." />
+                {ordersLoading ? <LoadingMessage label="Loading your orders…" /> :
+                  ordersError ? <ErrorMessage message={ordersError} onRetry={() => fetchOrders(orderPage)} /> :
+                    orders.length ? (
+                      <>
+                        <div className={styles.orderList}>{orders.map(renderOrderCard)}</div>
+                        {renderPager(orderPage, orderTotalPages, fetchOrders)}
+                      </>
+                    ) : <EmptyPanel icon={Package} title="No orders yet" message="Your first bedding set is only a few clicks away." action={<Link href="/shop" className={styles.primaryButton}>Explore collections <ArrowRight size={16} /></Link>} />}
+              </div>
+            )}
 
+            {activeTab === "legacy-rentals" && hasLegacyRentals && (
+              <div className={styles.sectionStack}>
+                <SectionHeading eyebrow="PREVIOUS CLOsetRUSH SERVICE" title="Legacy rentals" description="Your earlier rental history and any existing rental plan remain available here." />
+                {user?.selectedPlan?.orderType === "RENT" && user?.selectedPlan?.planName && (
+                  <>
+                    <div className={styles.legacyNote}>
+                      <ShieldCheck size={20} />
+                      <div><strong>{user.selectedPlan.planName}</strong><p>Existing rental plan · {user.selectedPlan.subscriptionType || "monthly"} service</p></div>
+                      <span>{user.selectedPlan.isPaused ? "Paused" : "Plan on record"}</span>
+                    </div>
+                    {rentalActionMessage && <Notice success message={rentalActionMessage} />}
+                    {rentalActionError && <Notice message={rentalActionError} />}
+                    <div className={styles.legacyActions}>
+                      {user.selectedPlan.isPaused ? (
+                        <button type="button" className={styles.secondaryButton} disabled={rentalActionLoading} onClick={() => updateLegacyRental("resume-plan", null, "Your rental service has resumed.")}>
+                          {rentalActionLoading ? "Updating…" : "Resume rental service"}
+                        </button>
+                      ) : (
+                        <button type="button" className={styles.secondaryButton} disabled={rentalActionLoading} onClick={() => setPauseEditorOpen((open) => !open)}>
+                          Pause rental service
+                        </button>
+                      )}
+                      <button type="button" className={styles.dangerButton} disabled={rentalActionLoading} onClick={cancelLegacyRental}>
+                        {rentalActionLoading ? "Updating…" : "Cancel rental service"}
+                      </button>
+                    </div>
+                    {pauseEditorOpen && !user.selectedPlan.isPaused && (
+                      <form className={styles.formCard} onSubmit={(event) => { event.preventDefault(); updateLegacyRental("pause-plan", { duration: pauseDuration, action: pauseAction }, "Your rental service has been paused."); }}>
+                        <label>Pause duration
+                          <select value={pauseDuration} onChange={(event) => setPauseDuration(event.target.value)}>
+                            <option value="1 week">1 week</option>
+                            <option value="2 weeks">2 weeks</option>
+                            <option value="1 month">1 month</option>
+                            <option value="2 months">2 months</option>
+                            <option value="3 months">3 months</option>
+                          </select>
+                        </label>
+                        <label>Linen preference
+                          <select value={pauseAction} onChange={(event) => setPauseAction(event.target.value)}>
+                            <option value="hold">Keep sheets at home</option>
+                            <option value="pickup">Request linen collection</option>
+                          </select>
+                        </label>
+                        <div className={styles.formActions}>
+                          <button className={styles.primaryButton} type="submit" disabled={rentalActionLoading}>{rentalActionLoading ? "Updating…" : "Confirm pause"}</button>
+                          <button className={styles.textButton} type="button" onClick={() => setPauseEditorOpen(false)}>Keep service active</button>
+                        </div>
+                      </form>
+                    )}
+                  </>
+                )}
+                {rentalLoading ? <LoadingMessage label="Loading rental history…" /> :
+                  rentalError ? <ErrorMessage message={rentalError} onRetry={() => fetchRentals(rentalPage)} /> :
+                    rentalOrders.length ? (
+                      <>
+                        <div className={styles.orderList}>{rentalOrders.map((order) => (
+                          <article className={styles.rentalCard} key={order._id}>
+                            <div>
+                              <p className={styles.orderMeta}>{order.bundleOrderId} · {formatDate(order.createdAt || order.startDate)}</p>
+                              <h3>{order.bundleName}</h3>
+                              <p>{order.duration || "Rental service"} · {order.status || "Status not recorded"}</p>
+                              {getInvoiceNumber(order) && <a className={styles.textButton} href={`/api/user/quote/pdf?orderId=${encodeURIComponent(order._id)}`}><ArrowDownToLine size={14} /> Invoice</a>}
+                            </div>
+                            <span>{formatMoney(getPaidAmount(order))}</span>
+                          </article>
+                        ))}</div>
+                        {renderPager(rentalPage, rentalTotalPages, setRentalPage)}
+                      </>
+                    ) : !user?.selectedPlan?.planName && <EmptyPanel icon={RotateCcw} title="No rental orders found" message="There is no rental order history linked to your account." />}
+                <p className={styles.legacyFootnote}>Rental records are shown for history only. This account area does not change or cancel existing rental services.</p>
+              </div>
+            )}
+
+            {activeTab === "addresses" && (
+              <div className={styles.sectionStack}>
+                <SectionHeading eyebrow="DELIVERY DETAILS" title="Saved address" description="Keep your delivery details up to date for your next order." />
+                {profileMessage && <Notice success message={profileMessage} />}
+                {profileError && <Notice message={profileError} />}
+                {addressCard && !addressEditorOpen ? (
+                  <article className={styles.savedAddress}>
+                    <div className={styles.addressTop}><span className={styles.addressLabel}><House size={15} /> Default address</span><span className={styles.addressTag}>ONE ADDRESS ON FILE</span></div>
+                    <p>{addressCard}</p>
+                    <div className={styles.addressActions}>
+                      <button type="button" className={styles.secondaryButton} onClick={() => setAddressEditorOpen(true)}><Pencil size={15} /> Edit address</button>
+                      <button type="button" className={styles.textButton} onClick={removeAddress} disabled={profileSaving}>Remove address</button>
+                    </div>
+                  </article>
+                ) : (
+                  <form className={styles.formCard} onSubmit={(event) => updateProfile(event, "Address saved.")}>
+                    <p className={styles.formNote}>Your account currently supports one saved address. Historical order delivery details are stored separately and will not change.</p>
+                    <label>Street address<textarea rows="3" value={profileForm.address} onChange={(event) => setProfileForm({ ...profileForm, address: event.target.value })} required placeholder="Flat, building, street and area" /></label>
+                    <div className={styles.formGrid}>
+                      <label>City<input value={profileForm.city} onChange={(event) => setProfileForm({ ...profileForm, city: event.target.value })} required /></label>
+                      <label>PIN code<input inputMode="numeric" maxLength={6} value={profileForm.pincode} onChange={(event) => setProfileForm({ ...profileForm, pincode: event.target.value.replace(/\D/g, "") })} required /></label>
+                    </div>
+                    <div className={styles.formActions}>
+                      <button className={styles.primaryButton} type="submit" disabled={profileSaving}>{profileSaving ? "Saving…" : "Save address"} <Check size={16} /></button>
+                      {addressCard && <button className={styles.textButton} type="button" onClick={() => setAddressEditorOpen(false)}>Cancel</button>}
+                    </div>
+                  </form>
+                )}
+              </div>
+            )}
+
+            {activeTab === "invoices" && (
+              <div className={styles.sectionStack}>
+                <SectionHeading eyebrow="PURCHASE RECORDS" title="My invoices" description="Download the original invoice snapshot saved with each order." />
+                {ordersLoading ? <LoadingMessage label="Loading invoices…" /> :
+                  ordersError ? <ErrorMessage message={ordersError} onRetry={() => fetchOrders(orderPage)} /> :
+                    orders.filter((order) => getInvoiceNumber(order)).length ? (
+                      <>
+                        <div className={styles.invoiceList}>
+                          {orders.filter((order) => getInvoiceNumber(order)).map((order) => (
+                            <article className={styles.invoiceCard} key={order._id}>
+                              <div className={styles.invoiceIcon}><FileText size={19} /></div>
+                              <div className={styles.invoiceInfo}>
+                                <p className={styles.eyebrow}>{getInvoiceNumber(order)}</p>
+                                <h3>{order.bundleOrderId}</h3>
+                                <p>{formatDate(order.invoice?.issuedAt || order.createdAt)} · {formatMoney(getPaidAmount(order))} paid</p>
+                              </div>
+                              <a className={styles.secondaryButton} href={`/api/user/quote/pdf?orderId=${encodeURIComponent(order._id)}`}><ArrowDownToLine size={16} /> Download PDF</a>
+                            </article>
+                          ))}
+                        </div>
+                        {renderPager(orderPage, orderTotalPages, fetchOrders)}
+                      </>
+                    ) : stats.purchaseOrders === 0
+                      ? <EmptyPanel icon={FileText} title="No invoices yet" message="Your purchase invoice will appear here after an order is confirmed." />
+                      : <EmptyPanel icon={FileText} title="No invoice recorded on this page" message="Only invoices with an existing invoice number are available to download." action={<button type="button" className={styles.secondaryButton} onClick={() => chooseTab("orders")}>View orders</button>} />}
+              </div>
+            )}
+
+            {activeTab === "returns" && (
+              <div className={styles.sectionStack}>
+                <SectionHeading eyebrow="AFTER YOUR ORDER" title="Returns & refunds" description="We’ll help you with a product or payment concern." />
+                <div className={styles.supportFallback}>
+                  <span className={styles.emptyMark}><RotateCcw size={25} strokeWidth={1.4} /></span>
+                  <div><h3>Purchase returns are handled by our support team.</h3><p>Self-service D2C return and refund requests are not available in the current account APIs. No refund or return policy is stated here.</p></div>
+                  <button type="button" className={styles.primaryButton} onClick={() => { setTicketSubject("Purchase return or refund request: "); chooseTab("support"); }}>Contact support <ArrowRight size={16} /></button>
+                </div>
+              </div>
+            )}
+
+            {activeTab === "profile" && (
+              <div className={styles.sectionStack}>
+                <SectionHeading eyebrow="ACCOUNT DETAILS" title="My profile" description="Your sign-in identity and contact details." />
+                {profileMessage && <Notice success message={profileMessage} />}
+                {profileError && <Notice message={profileError} />}
+                <form className={styles.formCard} onSubmit={(event) => updateProfile(event, "Profile saved.")}>
+                  <div className={styles.formGrid}>
+                    <label>Full name<input required value={profileForm.name} onChange={(event) => setProfileForm({ ...profileForm, name: event.target.value })} /></label>
+                    <label>Email address<input required type="email" value={profileForm.email} onChange={(event) => setProfileForm({ ...profileForm, email: event.target.value })} /></label>
+                    <label>Mobile number<input required inputMode="numeric" maxLength={10} value={profileForm.mobile} onChange={(event) => setProfileForm({ ...profileForm, mobile: event.target.value.replace(/\D/g, "") })} /></label>
+                    <label>Account type<input value={user?.accountType || "Individual User"} readOnly /></label>
+                  </div>
+                  <div className={styles.formActions}><button className={styles.primaryButton} type="submit" disabled={profileSaving}>{profileSaving ? "Saving…" : "Save profile"} <Check size={16} /></button></div>
+                </form>
+                <div className={styles.securityNote}><ShieldCheck size={19} /><p>Your account sign-in and verification methods are unchanged. Passwords and authentication tokens are never shown here.</p></div>
+                <div className={styles.deleteAccount}>
+                  <div><h3>Delete account</h3><p>Account deletion remains subject to existing active-service and order checks.</p></div>
+                  <button className={styles.dangerButton} type="button" onClick={deleteAccount} disabled={profileDeleting}>{profileDeleting ? "Deleting…" : "Delete account"}</button>
+                </div>
+                <button className={styles.signOutLink} type="button" onClick={signOut}><LogOut size={16} /> Sign out</button>
+              </div>
+            )}
+
+            {activeTab === "support" && (
+              <div className={styles.sectionStack}>
+                <SectionHeading eyebrow="HERE TO HELP" title="Help & support" description="Ask about an order, payment, delivery, or anything else." />
+                {ticketMessage && <Notice success message={ticketMessage} />}
+                {ticketsError && <Notice message={ticketsError} />}
+                <form className={styles.formCard} onSubmit={createTicket}>
+                  <label>How can we help?<textarea rows="4" maxLength={2000} required value={ticketSubject} onChange={(event) => setTicketSubject(event.target.value)} placeholder="Tell us about your order, payment or delivery question." /></label>
+                  <div className={styles.supportFormBottom}>
+                    <label>Priority<select value={ticketPriority} onChange={(event) => setTicketPriority(event.target.value)}><option value="LOW">Low</option><option value="MEDIUM">Medium</option><option value="HIGH">High</option><option value="CRITICAL">Critical</option></select></label>
+                    <button type="submit" className={styles.primaryButton} disabled={ticketSubmitting}>{ticketSubmitting ? "Sending…" : "Create support request"} <ArrowRight size={16} /></button>
+                  </div>
+                </form>
+                <div className={styles.blockHeading}><div><p className={styles.eyebrow}>YOUR HISTORY</p><h3>Previous requests</h3></div></div>
+                {ticketsLoading ? <LoadingMessage label="Loading support history…" /> :
+                  tickets.length ? <div className={styles.ticketList}>{tickets.map((ticket) => (
+                    <article className={styles.ticketCard} key={ticket._id}>
+                      <div><p className={styles.orderMeta}>{ticket.ticketId} · {formatDate(ticket.createdAt)}</p><h3>{ticket.subject}</h3></div>
+                      <span className={`${styles.ticketStatus} ${ticket.status === "CLOSED" ? styles.closed : ""}`}>{String(ticket.status || "OPEN").replace("_", " ")}</span>
+                    </article>
+                  ))}</div> : !ticketsLoading && !ticketsError && <EmptyPanel icon={CircleHelp} title="No support requests yet" message="Any request you create will appear here with its latest status." />}
+              </div>
+            )}
+          </section>
         </div>
-      </div>
 
-      {/* MODAL: PAUSE SUBSCRIPTION (VACATION MODE) */}
-      {showPauseModal && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in">
-          <div className="bg-[#FCFBF9] border border-charcoal-ink/10 rounded-none w-full max-w-md p-8 shadow-2xl relative text-charcoal-ink">
-            <button
-              onClick={() => setShowPauseModal(false)}
-              className="absolute top-6 right-6 text-charcoal-ink/40 hover:text-charcoal-ink cursor-pointer"
-            >
-              <X className="h-5 w-5" />
-            </button>
+        <ShopAgain />
+      </main>
+      <Footer showWaitlist={false} />
 
-            <h2 className="text-xs font-black text-charcoal-ink mb-2 uppercase tracking-widest">
-              Activate Vacation Pause Mode
-            </h2>
-            <p className="text-3xs text-charcoal-ink/65 mb-6 font-semibold uppercase">Temporarily stop billing cycles and delivery swaps.</p>
+      {selectedOrder && <OrderDetails order={selectedOrder} onClose={() => setSelectedOrder(null)} onSupport={requestOrderHelp} />}
+    </>
+  );
+}
 
-            <form onSubmit={handlePauseSubscription} className="space-y-4">
-              <div className="space-y-2">
-                <label className="text-[10px] text-charcoal-ink/50 font-black uppercase block tracking-wider">Pause Duration</label>
-                <select
-                  value={pauseDuration}
-                  onChange={(e) => setPauseDuration(e.target.value)}
-                  className="w-full bg-white border border-charcoal-ink/15 rounded-none py-3 px-4 text-xs text-charcoal-ink focus:outline-none focus:border-linen-gold cursor-pointer font-bold"
-                >
-                  <option value="1 week">1 Week (7 Days Max)</option>
-                </select>
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-[10px] text-charcoal-ink/50 font-black uppercase block tracking-wider">Linen Storage Preference</label>
-                <select
-                  value={pauseAction}
-                  onChange={(e) => setPauseAction(e.target.value)}
-                  className="w-full bg-white border border-charcoal-ink/15 rounded-none py-3 px-4 text-xs text-charcoal-ink focus:outline-none focus:border-linen-gold cursor-pointer font-bold"
-                >
-                  <option value="hold">Keep Sheets (Hold sheets at home for holidays)</option>
-                  <option value="pickup">Return Sheets (Collect sheets now & inspect at warehouse)</option>
-                </select>
-                <p className="text-3xs text-charcoal-ink/55 leading-relaxed mt-1 font-semibold">
-                  Hold sheets: Keep the linens at your home; swaps will resume automatically when you return. Return sheets: Our logistics staff will collect the rented set before you leave.
-                </p>
-              </div>
-
-              <div className="pt-4 flex gap-4">
-                <button
-                  type="button"
-                  onClick={() => setShowPauseModal(false)}
-                  className="flex-1 py-3 px-6 rounded-none bg-white border border-charcoal-ink/15 hover:bg-slate-50 text-charcoal-ink text-xs font-bold transition-all cursor-pointer text-center"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={pauseSubmitting}
-                  className="flex-1 py-3 px-6 rounded-none bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition-all shadow-md shadow-amber-500/10 cursor-pointer text-center"
-                >
-                  {pauseSubmitting ? "Pausing..." : "Activate Pause"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+function StatCard({ label, value, icon: Icon }) {
+  return (
+    <div className={styles.statCard}>
+      <span className={styles.statIcon}><Icon size={18} strokeWidth={1.7} /></span>
+      <span className={styles.statLabel}>{label}</span>
+      <strong className={styles.statValue}>{value}</strong>
     </div>
+  );
+}
+
+function SectionHeading({ eyebrow, title, description }) {
+  return <div className={styles.sectionIntro}><p className={styles.eyebrow}>{eyebrow}</p><h2>{title}</h2><p>{description}</p></div>;
+}
+
+function LoadingMessage({ label }) {
+  return <div className={styles.stateMessage} role="status"><LoaderCircle className={styles.spinner} size={20} />{label}</div>;
+}
+
+function ErrorMessage({ message, onRetry }) {
+  return <div className={styles.errorPanel} role="alert"><AlertCircle size={18} /><span>{message}</span><button type="button" className={styles.textButton} onClick={onRetry}>Try again</button></div>;
+}
+
+function EmptyPanel({ icon: Icon, title, message, action }) {
+  return <div className={styles.emptyPanel}><Icon size={25} strokeWidth={1.5} /><h3>{title}</h3><p>{message}</p>{action}</div>;
+}
+
+function Notice({ message, success = false }) {
+  const Icon = success ? CheckCircle2 : AlertCircle;
+  return <div className={`${styles.notice} ${success ? styles.successNotice : ""}`} role={success ? "status" : "alert"}><Icon size={17} />{message}</div>;
+}
+
+function OrderTimeline({ order }) {
+  const fulfillment = getFulfillment(order);
+  const terminal = ["cancelled", "returned", "refunded"].includes(fulfillment.state);
+  const completed = {
+    confirmed: fulfillment.state !== "unknown" && !terminal,
+    packed: ["packed", "shipped", "delivered"].includes(fulfillment.state),
+    shipped: ["shipped", "delivered"].includes(fulfillment.state),
+    delivered: fulfillment.state === "delivered",
+  };
+  const steps = [
+    ["confirmed", "Order confirmed"],
+    ["packed", "Packed"],
+    ["shipped", "Shipped"],
+    ["delivered", "Delivered"],
+  ];
+  return (
+    <div className={styles.timeline}>
+      {terminal && <p className={styles.terminalNotice}>This order is {fulfillment.label.toLowerCase()}.</p>}
+      {steps.map(([key, label], index) => (
+        <div className={`${styles.timelineStep} ${completed[key] ? styles.stepComplete : ""}`} key={key}>
+          <span className={styles.timelineDot}>{completed[key] ? <Check size={13} /> : `0${index + 1}`}</span>
+          <span>{label}</span>
+        </div>
+      ))}
+      {fulfillment.state === "confirmed" && <p className={styles.timelineFootnote}>Further shipment updates will appear when recorded.</p>}
+    </div>
+  );
+}
+
+function OrderDetails({ order, onClose, onSupport }) {
+  const items = getLineItems(order);
+  const fulfillment = getFulfillment(order);
+  const invoiceNumber = getInvoiceNumber(order);
+  const subtotal = order.subtotalRupees ?? order.invoice?.subtotal;
+  const discount = order.discount ?? order.invoice?.discount ?? 0;
+  const shipping = order.shippingRupees;
+  const tax = order.gst ?? order.invoice?.gst;
+  return (
+    <div className={styles.modalBackdrop} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <section className={styles.orderDialog} role="dialog" aria-modal="true" aria-labelledby="order-dialog-title">
+        <div className={styles.dialogHeader}>
+          <div><p className={styles.eyebrow}>ORDER DETAILS</p><h2 id="order-dialog-title">{order.bundleOrderId}</h2><p>{formatDate(order.createdAt || order.startDate)}</p></div>
+          <button className={styles.iconButton} type="button" onClick={onClose} aria-label="Close order details"><X size={19} /></button>
+        </div>
+        <div className={styles.dialogBody}>
+          <div className={styles.orderPills}><span className={`${styles.statusPill} ${styles[fulfillment.state]}`}>{fulfillment.label}</span><span className={styles.paymentPill}>Payment · {getPaymentLabel(order)}</span></div>
+          <OrderTimeline order={order} />
+          <div className={styles.detailSection}>
+            <h3>Items in this order</h3>
+            {items.map((item, index) => (
+              <div className={styles.detailItem} key={`${item.productId || item.productName}-${index}`}>
+                <div><strong>{item.productName || order.bundleName}</strong><p>{collectionName(item.collection)}{item.sizeId ? ` · ${String(item.sizeId).toUpperCase()} bed` : " · Size not recorded"} · Qty {item.qty || 1}</p></div>
+                <div><strong>{item.unitPriceRupees !== null && item.unitPriceRupees !== undefined ? formatMoney(item.unitPriceRupees) : "—"}</strong><small>each</small></div>
+              </div>
+            ))}
+          </div>
+          <div className={styles.detailSection}>
+            <h3>Payment summary</h3>
+            <SummaryRow label="Subtotal" value={subtotal !== null && subtotal !== undefined ? formatMoney(subtotal) : "Not recorded"} />
+            <SummaryRow label="Discount" value={formatMoney(discount)} />
+            {shipping !== null && shipping !== undefined && <SummaryRow label="Shipping" value={Number(shipping) === 0 ? "Free" : formatMoney(shipping)} />}
+            {tax !== null && tax !== undefined && Number(tax) > 0 && <SummaryRow label="Tax" value={formatMoney(tax)} />}
+            <SummaryRow label="Total paid" value={formatMoney(getPaidAmount(order))} emphasized />
+          </div>
+          <div className={styles.detailSection}>
+            <h3>Delivery address</h3>
+            <p className={styles.deliveryAddress}>{order.deliveryAddress || "No delivery address was recorded on this order."}</p>
+          </div>
+        </div>
+        <div className={styles.dialogActions}>
+          {invoiceNumber && <a className={styles.secondaryButton} href={`/api/user/quote/pdf?orderId=${encodeURIComponent(order._id)}`}><ArrowDownToLine size={16} /> Download invoice</a>}
+          <button type="button" className={styles.primaryButton} onClick={() => onSupport(order)}><Phone size={15} /> Get order support</button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function SummaryRow({ label, value, emphasized = false }) {
+  return <div className={`${styles.summaryRow} ${emphasized ? styles.totalRow : ""}`}><span>{label}</span><strong>{value}</strong></div>;
+}
+
+function ShopAgain() {
+  return (
+    <section className={styles.shopAgain}>
+      <p className={styles.eyebrow}>MAKE ROOM FOR A RESET</p>
+      <h2>it&apos;s not my problem anymore</h2>
+      <p>Good sheets. Better mornings. Pick your kind of calm.</p>
+      <div className={styles.collectionLinks}><span>The Anime Edit</span><i aria-hidden="true" /><span>The Classic Edit</span></div>
+      <Link href="/shop" className={styles.shopLink}>Explore collections <ArrowRight size={16} /></Link>
+    </section>
   );
 }

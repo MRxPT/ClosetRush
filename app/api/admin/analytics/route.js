@@ -1,8 +1,14 @@
 import { NextResponse } from "next/server";
 import dbConnect from "../../../../lib/db";
 import Analytics from "../../../../models/Analytics";
+import { verifyAdmin } from "../../../../lib/adminAuth";
 
 export async function GET(req) {
+  const admin = await verifyAdmin();
+  if (!admin) {
+    return NextResponse.json({ error: "Unauthorized. Admin access required." }, { status: 401 });
+  }
+
   try {
     await dbConnect();
 

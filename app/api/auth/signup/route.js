@@ -7,8 +7,19 @@ import User from "@/models/User";
 import Otp from "@/models/Otp";
 import PartnerLink from "@/models/PartnerLink";
 import { sendOtpEmail } from "@/lib/mailer";
+import { rateLimit, getClientIp, RATE_LIMITS } from "@/lib/rateLimiter";
 
 export async function POST(request) {
+  // Rate limit: 3 signups per 10 minutes per IP
+  const ip = getClientIp(request);
+  const rl = rateLimit(ip, "signup", RATE_LIMITS.signup);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Too many signup attempts. Please wait before trying again." },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSecs) } }
+    );
+  }
+
   try {
     await dbConnect();
     const { name, email, mobile, password, address, accountType, otpCode, refCode: bodyRefCode } = await request.json();
@@ -76,16 +87,20 @@ export async function POST(request) {
       // Dispatch email to user inbox
       try {
         await sendOtpEmail(email.toLowerCase(), code, "signup");
-        console.log(`[OTP SIGNUP SERVICE] Dispatched email to ${email.toLowerCase()}`);
+        if (process.env.NODE_ENV !== "production") {
+          console.log(`[OTP SIGNUP SERVICE] Dispatched email to ${email.toLowerCase()}`);
+        }
       } catch (mailErr) {
         console.error("[OTP SIGNUP SERVICE] Mail dispatch error:", mailErr.message);
       }
 
-      // Print to console for development testing
-      console.log("\n========================================");
-      console.log(`[OTP SIGNUP SERVICE] Send To: ${email.toLowerCase()}`);
-      console.log(`[OTP SIGNUP SERVICE] Verification Code: ${code}`);
-      console.log("========================================\n");
+      // Dev-only: print OTP to console. NEVER log codes in production.
+      if (process.env.NODE_ENV !== "production") {
+        console.log("\n========================================");
+        console.log(`[OTP SIGNUP SERVICE] Send To: ${email.toLowerCase()}`);
+        console.log(`[OTP SIGNUP SERVICE] Verification Code: ${code}`);
+        console.log("========================================\n");
+      }
 
       return NextResponse.json(
         {
@@ -96,8 +111,9 @@ export async function POST(request) {
       );
     }
 
-    // If otpCode is provided, verify it first
-    const otpRecord = await Otp.findOne({
+    // Atomic single-use: findOneAndDelete atomically removes the OTP record
+    // so concurrent requests cannot both succeed with the same code.
+    const otpRecord = await Otp.findOneAndDelete({
       emailOrMobile: email.toLowerCase(),
       code: otpCode.trim(),
       purpose: "signup",
@@ -109,9 +125,7 @@ export async function POST(request) {
         { status: 400 }
       );
     }
-
-    // Delete verified OTP record
-    await Otp.deleteOne({ _id: otpRecord._id });
+    // OTP already deleted by findOneAndDelete above — no second delete needed
 
     // Hash the password
     const salt = await bcrypt.genSalt(10);

@@ -3,8 +3,19 @@ import dbConnect from "@/lib/db";
 import User from "@/models/User";
 import Otp from "@/models/Otp";
 import { sendOtpEmail } from "@/lib/mailer";
+import { rateLimit, getClientIp, RATE_LIMITS } from "@/lib/rateLimiter";
 
 export async function POST(request) {
+  // Rate limit: 3 OTP sends per 5 minutes per IP
+  const ip = getClientIp(request);
+  const rl = rateLimit(ip, "otp_send", RATE_LIMITS.otp_send);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Too many verification code requests. Please wait before requesting another." },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSecs) } }
+    );
+  }
+
   try {
     await dbConnect();
     const { email, mobile, emailOrMobile, purpose } = await request.json();
@@ -55,12 +66,15 @@ export async function POST(request) {
       { upsert: true, new: true }
     );
 
-    // Always log for dev visibility
-    console.log("\n========================================");
-    console.log(`[OTP] Purpose : ${purpose.toUpperCase()}`);
-    console.log(`[OTP] Target  : ${target}`);
-    console.log(`[OTP] Code    : ${code}`);
-    console.log("========================================\n");
+    // Dev-only: print OTP to console so developers can test without email config.
+    // NEVER log OTP codes in production.
+    if (process.env.NODE_ENV !== "production") {
+      console.log("\n========================================");
+      console.log(`[OTP] Purpose : ${purpose.toUpperCase()}`);
+      console.log(`[OTP] Target  : ${target}`);
+      console.log(`[OTP] Code    : ${code}`);
+      console.log("========================================\n");
+    }
 
     // Send email if target is an email address
     let emailSent = false;
@@ -68,9 +82,11 @@ export async function POST(request) {
       try {
         await sendOtpEmail(target, code, purpose);
         emailSent = true;
-        console.log(`[OTP] Email dispatched to ${target}`);
+        if (process.env.NODE_ENV !== "production") {
+          console.log(`[OTP] Email dispatched to ${target}`);
+        }
       } catch (mailErr) {
-        // Log but don't crash — still return success so dev can use console OTP
+        // Log the error but not the OTP code
         console.error("[OTP] Email send failed:", mailErr.message);
       }
     }

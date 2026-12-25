@@ -23,7 +23,7 @@ export async function POST(req) {
 
     const subscription = await req.json();
 
-    const user = await User.findById(decoded.id);
+    const user = await User.findById(decoded.userId);
     if (!user) {
       return NextResponse.json({ success: false, error: "User not found" }, { status: 404 });
     }

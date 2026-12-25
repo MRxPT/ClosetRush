@@ -88,7 +88,8 @@ export default function ProductDetailPage() {
     };
     const fetchSettings = async () => {
       try {
-        const res = await fetch("/api/admin/settings");
+        // Uses the public read-only endpoint — does not require admin auth
+        const res = await fetch("/api/public/settings");
         if (res.ok) {
           const data = await res.json();
           if (data.settings) {

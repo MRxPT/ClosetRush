@@ -59,7 +59,23 @@ export default function InstallPWA() {
   return (
     <button
       onClick={handleInstallClick}
-      className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-widest rounded-full text-[#032026] bg-[#05D4B5] hover:bg-white hover:text-[#032026] hover:border-[#05D4B5] border border-[#05D4B5] transition-all duration-300 shadow-md shadow-[#05D4B5]/20 hover:shadow-lg hover:-translate-y-0.5 whitespace-nowrap"
+      className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-widest whitespace-nowrap"
+      style={{
+        background: "#F5EDE2",
+        color: "#48191D",
+        border: "1px solid rgba(72,25,29,0.3)",
+        transition: "background 200ms ease, border-color 200ms ease",
+      }}
+      onMouseEnter={(e) => {
+        e.currentTarget.style.background = "#48191D";
+        e.currentTarget.style.color = "#F5EDE2";
+        e.currentTarget.style.borderColor = "#48191D";
+      }}
+      onMouseLeave={(e) => {
+        e.currentTarget.style.background = "#F5EDE2";
+        e.currentTarget.style.color = "#48191D";
+        e.currentTarget.style.borderColor = "rgba(72,25,29,0.3)";
+      }}
       title="Install ClosetRush App"
     >
       <Download className="w-3.5 h-3.5 sm:w-4 sm:h-4" />

@@ -1,22 +1,21 @@
+/**
+ * DISABLED — copy-image
+ *
+ * This was a one-time developer utility that copied a file from a hardcoded
+ * absolute path on the developer's local machine to public/hero_bedding.png.
+ * It had no authentication and would fail on any machine other than the
+ * original developer's workstation.
+ *
+ * The file it was copying (hero_bedding.png) is already present in public/.
+ * No runtime filesystem copy is needed.
+ *
+ * This file must remain disabled in all environments.
+ */
 import { NextResponse } from "next/server";
-import fs from "fs";
-import path from "path";
 
 export async function GET() {
-  try {
-    const src = "C:\\Users\\prasa\\.gemini\\antigravity-ide\\brain\\2067b4ba-f2c9-40dc-af8d-95398ab704d8\\hero_bedding_1780921028900.png";
-    const dst = path.join(process.cwd(), "public", "hero_bedding.png");
-    
-    // Ensure destination directory exists
-    const destDir = path.dirname(dst);
-    if (!fs.existsSync(destDir)) {
-      fs.mkdirSync(destDir, { recursive: true });
-    }
-
-    fs.copyFileSync(src, dst);
-    return NextResponse.json({ success: true, message: "Image copied successfully!" });
-  } catch (error) {
-    console.error("Copy image error:", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
-  }
+  return NextResponse.json(
+    { error: "This endpoint has been permanently disabled." },
+    { status: 410 }
+  );
 }

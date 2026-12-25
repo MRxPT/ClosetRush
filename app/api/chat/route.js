@@ -3,8 +3,19 @@ import dbConnect from "@/lib/db";
 import Plan from "@/models/Plan";
 import DurationDiscount from "@/models/DurationDiscount";
 import { normalizePlanBedType } from "@/lib/planBedTypes";
+import { rateLimit, getClientIp, RATE_LIMITS } from "@/lib/rateLimiter";
 
 export async function POST(request) {
+  // Rate limit: 20 chatbot messages per 60 seconds per IP
+  const ip = getClientIp(request);
+  const rl = rateLimit(ip, "chatbot", RATE_LIMITS.chatbot);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Too many requests. Please slow down." },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSecs) } }
+    );
+  }
+
   try {
     const { messages } = await request.json();
 

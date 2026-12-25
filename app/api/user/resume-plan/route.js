@@ -32,6 +32,9 @@ export async function POST() {
     if (!user.selectedPlan || !user.selectedPlan.planName) {
       return NextResponse.json({ error: "No active plan found to resume." }, { status: 400 });
     }
+    if (user.selectedPlan.orderType === "BUY") {
+      return NextResponse.json({ error: "One-time purchases cannot be resumed as rental subscriptions." }, { status: 400 });
+    }
 
     // Reset pausing parameters
     user.selectedPlan.isPaused = false;

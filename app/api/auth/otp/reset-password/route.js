@@ -3,8 +3,19 @@ import bcrypt from "bcryptjs";
 import dbConnect from "@/lib/db";
 import User from "@/models/User";
 import Otp from "@/models/Otp";
+import { rateLimit, getClientIp, RATE_LIMITS } from "@/lib/rateLimiter";
 
 export async function POST(request) {
+  // Rate limit: 3 password reset attempts per 15 minutes per IP
+  const ip = getClientIp(request);
+  const rl = rateLimit(ip, "reset_pass", RATE_LIMITS.reset_pass);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Too many password reset attempts. Please wait before trying again." },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSecs) } }
+    );
+  }
+
   try {
     await dbConnect();
     const { email, mobile, emailOrMobile, code, newPassword } = await request.json();
@@ -25,8 +36,9 @@ export async function POST(request) {
       );
     }
 
-    // Verify OTP code in the database
-    const otpRecord = await Otp.findOne({
+    // Atomic single-use: findOneAndDelete atomically removes the OTP record
+    // so concurrent requests cannot both succeed with the same code.
+    const otpRecord = await Otp.findOneAndDelete({
       emailOrMobile: target,
       code: code.trim(),
       purpose: "reset_password",
@@ -62,9 +74,7 @@ export async function POST(request) {
     // Update user's password
     user.password = hashedPassword;
     await user.save();
-
-    // Delete verified OTP record
-    await Otp.deleteOne({ _id: otpRecord._id });
+    // OTP already deleted by findOneAndDelete above
 
     return NextResponse.json(
       { message: "Password reset successfully. You can now log in." },

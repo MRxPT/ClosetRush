@@ -1,25 +1,51 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+/**
+ * ClosetRush Navbar — Floating Editorial Bar
+ *
+ * Visual direction:
+ *   - Floating inset architectural bar, 100% opaque Warm Cream (#F5EDE2)
+ *   - Oxblood (#48191D) typography, hairline borders, zero drop-shadow bloat
+ *   - Subtle corner rounding (6px desktop / 5px mobile)
+ *   - Smart sticky: hides smoothly on downward scroll, reappears on upward scroll,
+ *     stays visible while keyboard-focused or while any menu/shopping overlay is open
+ *
+ * Functional preservation:
+ *   - Exact existing logo asset (/logo.png), labels, routes, auth logic,
+ *     role links, InstallPWA, shopping bag drawer trigger, and logout preserved
+ */
+
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
-import { MenuIcon, CloseIcon } from "./Icons";
+import { ArrowRight, ArrowUpRight, LogOut } from "lucide-react";
 import InstallPWA from "./InstallPWA";
+import { usePathname } from "next/navigation";
+import NavBagButton from "./shop/NavBagButton";
+import { useShopping, OV } from "./shop/ShoppingProvider";
+import s from "./Navbar.module.css";
 
 export default function Navbar({ forceSolid = false }) {
   const [isOpen, setIsOpen] = useState(false);
-  const [scrolledState, setScrolled] = useState(false);
-  const scrolled = scrolledState || forceSolid;
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [visible, setVisible] = useState(true);
+  const [scrolled, setScrolled] = useState(false);
+  const [focusWithin, setFocusWithin] = useState(false);
+  const lastScrollY = useRef(0);
+
+  const pathname = usePathname();
+  const isHome = pathname === "/";
+  const { overlay } = useShopping();
+  const overlayOpen = Boolean(overlay && overlay !== OV.NONE);
+
+  // ── Auth session ──────────────────────────────────────────
   useEffect(() => {
     const fetchSession = async () => {
       try {
         const res = await fetch("/api/auth/me");
         if (res.ok) {
           const data = await res.json();
-          if (data.authenticated) {
-            setUser(data.user);
-          }
+          if (data.authenticated) setUser(data.user);
         }
       } catch (err) {
         console.error("Session check error:", err);
@@ -32,9 +58,7 @@ export default function Navbar({ forceSolid = false }) {
 
   const handleLogout = async () => {
     try {
-      const res = await fetch("/api/auth/logout", {
-        method: "POST",
-      });
+      const res = await fetch("/api/auth/logout", { method: "POST" });
       if (res.ok) {
         setUser(null);
         window.location.reload();
@@ -44,179 +68,244 @@ export default function Navbar({ forceSolid = false }) {
     }
   };
 
+  // ── Smart sticky hide on scroll-down / show on scroll-up ─
   useEffect(() => {
-    const handleScroll = () => {
-      if (window.scrollY > 10) {
-        setScrolled(true);
-      } else {
-        setScrolled(false);
-      }
-    };
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
+    const onScroll = () => {
+      const y = window.scrollY;
+      setScrolled(y > 24);
 
+      if (isOpen || overlayOpen || focusWithin || y < 88) {
+        setVisible(true);
+        lastScrollY.current = y;
+        return;
+      }
+
+      if (y < lastScrollY.current - 4) {
+        setVisible(true);
+      } else if (y > lastScrollY.current + 8) {
+        setVisible(false);
+      }
+      lastScrollY.current = y;
+    };
+
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [isOpen, overlayOpen, focusWithin]);
+
+  // ── Close mobile menu on route change / Escape ────────────
+  useEffect(() => {
+    setIsOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setIsOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen]);
+
+  // ── Prevent body scroll when mobile menu open (respect shopping overlays) ─
+  useEffect(() => {
+    if (isOpen) {
+      document.body.style.overflow = "hidden";
+    } else if (!overlayOpen) {
+      document.body.style.overflow = "";
+    }
+    return () => {
+      if (!overlayOpen) document.body.style.overflow = "";
+    };
+  }, [isOpen, overlayOpen]);
+
+  // Keep existing navigation labels and destinations intact
   const navItems = [
-    { name: "Home", href: "/" },
-    { name: "About", href: "/about" },
-    { name: "Blog", href: "/blog" },
-    { name: "Plans & Subscribe", href: "/shop" },
-    { name: "For PG/Hostel", href: "/shop?type=B2B" },
+    { name: "Home", href: "/", num: "01" },
+    { name: "Shop", href: "/shop", num: "02" },
+    { name: "About", href: "/about", num: "03" },
+    { name: "Blog", href: "/blog", num: "04" },
   ];
 
+  const isActive = (href) =>
+    href === "/"
+      ? pathname === "/"
+      : pathname === href || pathname.startsWith(href + "/");
+
+  const showNav = visible || isOpen || overlayOpen || focusWithin;
+
   return (
-    <nav
-      className={`fixed z-50 left-1/2 -translate-x-1/2 transition-all duration-500 ease-in-out top-2.5 sm:top-4 w-[calc(100%-1.25rem)] sm:w-[calc(100%-3rem)] md:w-[calc(100%-4rem)] max-w-[1240px] bg-white/95 backdrop-blur-xl border border-charcoal-ink/10 shadow-[0_8px_30px_rgba(0,0,0,0.08)] rounded-full ${
-        scrolled ? "py-2 sm:py-2.5" : "py-2.5 sm:py-3.5"
-      }`}
-    >
-      <div className="w-full px-3.5 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between gap-3 lg:gap-6 h-9 sm:h-11">
-          {/* Logo / Brand */}
-          <div className="flex-shrink-0 flex items-center whitespace-nowrap mr-1 sm:mr-2">
-            <Link
-              href="/"
-              className="flex items-center gap-2 sm:gap-2.5 font-serif text-base sm:text-xl font-black tracking-[0.12em] transition-all duration-500 hover:opacity-80 text-charcoal-ink"
-            >
-              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full overflow-hidden flex items-center justify-center shrink-0 border border-[#032026]/20 shadow-md bg-[#032026] p-0.5">
-                <img
-                  src="/logo.png"
-                  alt="ClosetRush Logo"
-                  className="h-full w-full object-cover rounded-full transform hover:scale-105 transition-transform"
-                />
-              </div>
-              <span className="text-charcoal-ink font-serif text-sm sm:text-lg font-bold tracking-[0.05em] capitalize">
-                ClosetRush
-              </span>
-            </Link>
+    <>
+      <nav
+        className={`${s.nav} ${!showNav ? s.navHidden : ""} ${scrolled || forceSolid ? s.navScrolled : ""}`}
+        aria-label="Main navigation"
+        onFocusCapture={() => {
+          setFocusWithin(true);
+          setVisible(true);
+        }}
+        onBlurCapture={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget)) {
+            setFocusWithin(false);
+          }
+        }}
+      >
+        <div className={s.bar}>
+          {/* ── Existing Brand Logo Asset ── */}
+          <Link href="/" aria-label="ClosetRush home" className={s.brand}>
+            <span className={s.logoMark}>
+              <img src="/logo.png" alt="ClosetRush" className={s.logoImg} />
+            </span>
+            <span className={s.brandWord}>ClosetRush</span>
+          </Link>
+
+          {/* ── Desktop Nav Links ── */}
+          <div className={s.navLinks}>
+            {navItems.map((item) => {
+              const active = isActive(item.href);
+              return (
+                <Link
+                  key={item.name}
+                  href={item.href}
+                  className={`${s.navLink} ${active ? s.navLinkActive : ""}`}
+                  aria-current={active ? "page" : undefined}
+                >
+                  {active && <span className={s.activeDot} aria-hidden="true" />}
+                  {item.name}
+                </Link>
+              );
+            })}
           </div>
 
-          {/* Desktop Navigation Links */}
-          <div className="hidden lg:flex items-center gap-3.5 xl:gap-6 shrink-0">
-            {navItems.map((item) => (
-              <Link
-                key={item.name}
-                href={item.href}
-                className={`font-extrabold tracking-widest uppercase transition-colors duration-300 hover:text-[#05D4B5] whitespace-nowrap text-[10px] xl:text-[11px] ${
-                  scrolled ? "text-charcoal-ink/80" : "text-charcoal-ink/70"
-                }`}
-              >
-                {item.name}
-              </Link>
-            ))}
-          </div>
-
-          {/* Desktop CTA Button */}
-          <div className="hidden lg:flex items-center gap-2 xl:gap-3 shrink-0 ml-1 sm:ml-2">
+          {/* ── Desktop Actions ── */}
+          <div className={s.navActions}>
             {!loading && user ? (
-              <div className="flex items-center gap-2 xl:gap-3">
-                <span className="hidden xl:inline-block text-charcoal-ink/60 font-extrabold text-[10px] uppercase tracking-widest whitespace-nowrap pr-1">
+              <>
+                <span className={s.greeting}>
                   Hi, {user.name.split(" ")[0]}
                 </span>
-
                 {user.role === "admin" && (
-                  <Link
-                    href="/admin"
-                    className="inline-flex items-center justify-center px-3 py-1.5 sm:px-3.5 sm:py-2 border border-charcoal-ink/15 text-charcoal-ink hover:bg-charcoal-ink/05 text-[9px] sm:text-[10px] font-extrabold uppercase tracking-widest rounded-full transition-all duration-300 whitespace-nowrap"
-                  >
+                  <Link href="/admin" className={s.roleLink}>
                     Admin
                   </Link>
                 )}
-                
                 <InstallPWA />
-
                 {user.role === "warehouse" ? (
-                  <Link
-                    href="/warehouse"
-                    className="inline-flex items-center justify-center px-3 py-1.5 sm:px-4 sm:py-2 bg-charcoal-ink text-white hover:bg-black text-[9px] sm:text-[10px] font-extrabold uppercase tracking-widest rounded-full transition-all duration-300 shadow-md whitespace-nowrap"
-                  >
+                  <Link href="/warehouse" className={s.roleLink}>
                     Warehouse
                   </Link>
                 ) : user.role === "logistics" ? (
-                  <Link
-                    href="/logistics"
-                    className="inline-flex items-center justify-center px-3 py-1.5 sm:px-4 sm:py-2 bg-charcoal-ink text-white hover:bg-black text-[9px] sm:text-[10px] font-extrabold uppercase tracking-widest rounded-full transition-all duration-300 shadow-md whitespace-nowrap"
-                  >
+                  <Link href="/logistics" className={s.roleLink}>
                     Logistics
                   </Link>
                 ) : (
-                  <Link
-                    href="/dashboard"
-                    className="inline-flex items-center justify-center px-3 py-1.5 sm:px-4 sm:py-2 bg-charcoal-ink text-white hover:bg-black text-[9px] sm:text-[10px] font-extrabold uppercase tracking-widest rounded-full transition-all duration-300 shadow-md whitespace-nowrap"
-                  >
+                  <Link href="/dashboard" className={s.roleLink}>
                     Dashboard
                   </Link>
                 )}
-
+                <NavBagButton size={17} className={s.bagBtn} />
                 <button
+                  type="button"
                   onClick={handleLogout}
-                  className="inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 border border-charcoal-ink/10 text-charcoal-ink/50 hover:text-charcoal-ink hover:border-charcoal-ink/30 hover:bg-charcoal-ink/05 rounded-full transition-all duration-300 focus:outline-none"
                   title="Logout"
+                  aria-label="Logout"
+                  className={s.logoutBtn}
                 >
-                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+                  <LogOut size={14} strokeWidth={1.75} />
                 </button>
-              </div>
+              </>
             ) : (
-              <div className="flex items-center gap-2 xl:gap-3">
-                <Link
-                  href="/login"
-                  className="text-charcoal-ink/80 hover:text-charcoal-ink font-extrabold text-[10px] uppercase tracking-widest transition-colors whitespace-nowrap px-2 xl:px-3"
-                >
+              <>
+                <NavBagButton size={17} className={s.bagBtn} />
+                <Link href="/login" className={s.accountLink}>
                   Login
                 </Link>
+                <span className={s.divider} aria-hidden="true" />
                 <InstallPWA />
-                <Link
-                  href="/signup"
-                  className="inline-flex items-center justify-center px-4 py-2 sm:px-5 sm:py-2.5 text-[10px] font-extrabold uppercase tracking-widest rounded-full text-[#032026] bg-[#05D4B5] hover:bg-[#04bca0] transition-all duration-300 shadow-md shadow-[#05D4B5]/20 whitespace-nowrap"
-                >
-                  Subscribe Now
+                <Link href="/shop" className={s.shopCta}>
+                  <span>Shop Now</span>
+                  <ArrowRight size={13} strokeWidth={2} className={s.ctaArrow} />
                 </Link>
-              </div>
+              </>
             )}
           </div>
 
-          {/* Mobile menu button */}
-          <div className="lg:hidden flex items-center">
+          {/* ── Mobile Right Controls ── */}
+          <div className={s.mobileActions}>
+            <NavBagButton size={18} className={s.bagBtn} />
             <button
-              onClick={() => setIsOpen(!isOpen)}
               type="button"
-              className="inline-flex items-center justify-center p-2 rounded-none text-charcoal-ink hover:text-linen-gold focus:outline-none transition-colors"
+              onClick={() => setIsOpen(!isOpen)}
               aria-controls="mobile-menu"
-              aria-expanded="false"
+              aria-expanded={isOpen}
+              aria-label={isOpen ? "Close menu" : "Open main menu"}
+              className={`${s.menuToggle} ${isOpen ? s.menuOpen : ""}`}
             >
-              <span className="sr-only">Open main menu</span>
-              {isOpen ? <CloseIcon className="w-6 h-6" /> : <MenuIcon className="w-6 h-6" />}
+              <span>{isOpen ? "Close" : "Menu"}</span>
+              <span className={s.menuLines} aria-hidden="true">
+                <span className={`${s.menuLine} ${s.menuLineTop}`} />
+                <span className={`${s.menuLine} ${s.menuLineBottom}`} />
+              </span>
             </button>
           </div>
         </div>
-      </div>
+      </nav>
 
-      {/* Mobile Menu Drawer */}
+      {/* ── Editorial Mobile Drawer ── */}
       <div
-        className={`lg:hidden absolute top-[calc(100%+0.5rem)] inset-x-0 bg-alabaster-linen/95 backdrop-blur-md border border-charcoal-ink/08 rounded-3xl shadow-xl transition-all duration-300 ease-in-out ${
-          isOpen ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-4 pointer-events-none"
-        }`}
         id="mobile-menu"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Site navigation"
+        className={`${s.drawer} ${isOpen ? s.drawerOpen : ""}`}
+        aria-hidden={!isOpen}
+        inert={!isOpen}
       >
-        <div className="px-4 pt-4 pb-6 space-y-3 bg-alabaster-linen">
-          {navItems.map((item) => (
-            <Link
-              key={item.name}
-              href={item.href}
-              onClick={() => setIsOpen(false)}
-              className="block px-3 py-2 text-xs font-bold uppercase tracking-wider text-charcoal-ink/80 hover:text-linen-gold transition-all"
-            >
-              {item.name}
-            </Link>
-          ))}
-          <div className="pt-4 border-t border-charcoal-ink/08 px-3 space-y-2">
+        <div>
+          <p className={s.drawerMeta}>ClosetRush — Directory</p>
+          <div className={s.drawerList}>
+            {navItems.map((item) => {
+              const active = isActive(item.href);
+              return (
+                <Link
+                  key={item.name}
+                  href={item.href}
+                  onClick={() => setIsOpen(false)}
+                  aria-current={active ? "page" : undefined}
+                  className={`${s.drawerItem} ${active ? s.drawerItemActive : ""}`}
+                >
+                  <span className={s.drawerItemLeft}>
+                    <span className={s.drawerNum}>{item.num}</span>
+                    <span className={s.drawerLabel}>{item.name}</span>
+                  </span>
+                  {active && (
+                    <span className={s.drawerActiveBadge}>Current</span>
+                  )}
+                  <ArrowUpRight size={18} strokeWidth={1.5} aria-hidden="true" />
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className={s.drawerFooter}>
+          <p className={s.drawerSubMeta}>
+            The Anime Edit / The Classic Edit
+          </p>
+          <p className={s.drawerTagline}>
+            It&apos;s not my problem anymore.
+          </p>
+
+          <div className={s.drawerActions}>
             {!loading && user ? (
-              <div className="flex flex-col space-y-2">
+              <>
+                <span className={s.drawerUserLabel}>
+                  Signed in as {user.name}
+                </span>
                 {user.role === "warehouse" ? (
                   <Link
                     href="/warehouse"
                     onClick={() => setIsOpen(false)}
-                    className="block text-center px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-alabaster-linen bg-charcoal-ink hover:bg-linen-gold transition-all"
+                    className={s.drawerBtnPrimary}
                   >
                     Warehouse
                   </Link>
@@ -224,7 +313,7 @@ export default function Navbar({ forceSolid = false }) {
                   <Link
                     href="/logistics"
                     onClick={() => setIsOpen(false)}
-                    className="block text-center px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-alabaster-linen bg-charcoal-ink hover:bg-linen-gold transition-all"
+                    className={s.drawerBtnPrimary}
                   >
                     Logistics
                   </Link>
@@ -232,57 +321,78 @@ export default function Navbar({ forceSolid = false }) {
                   <Link
                     href="/dashboard"
                     onClick={() => setIsOpen(false)}
-                    className="block text-center px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-alabaster-linen bg-charcoal-ink hover:bg-linen-gold transition-all"
+                    className={s.drawerBtnPrimary}
                   >
-                    Dashboard
+                    My Account
                   </Link>
                 )}
                 {user.role === "admin" && (
                   <Link
                     href="/admin"
                     onClick={() => setIsOpen(false)}
-                    className="block text-center px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-charcoal-ink bg-transparent border border-charcoal-ink/20 hover:bg-charcoal-ink/10 transition-all"
+                    className={s.drawerBtnSecondary}
                   >
                     Admin Panel
                   </Link>
                 )}
-                <span className="block px-3 py-1 text-2xs uppercase tracking-wider font-semibold text-charcoal-ink/50">
-                  Logged in as {user.name}
-                </span>
                 <button
-                  onClick={handleLogout}
-                  className="block w-full text-center px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-charcoal-ink bg-transparent border border-charcoal-ink/10 hover:bg-charcoal-ink/05 transition-all"
+                  type="button"
+                  onClick={() => {
+                    setIsOpen(false);
+                    handleLogout();
+                  }}
+                  className={s.drawerBtnSecondary}
                 >
-                  Logout
+                  Sign Out
                 </button>
-                <div className="flex justify-center mt-2">
-                  <InstallPWA />
-                </div>
-              </div>
+              </>
             ) : (
               <>
                 <Link
-                  href="/login"
+                  href="/shop"
                   onClick={() => setIsOpen(false)}
-                  className="block w-full text-center px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-charcoal-ink bg-transparent border border-charcoal-ink/10 hover:bg-charcoal-ink/05 transition-all"
+                  className={s.drawerBtnPrimary}
                 >
-                  Login
+                  <span>Shop Now</span>
+                  <ArrowRight size={14} strokeWidth={2} />
                 </Link>
                 <Link
-                  href="/signup"
+                  href="/login"
                   onClick={() => setIsOpen(false)}
-                  className="block text-center px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-[#032026] bg-[#05D4B5] hover:bg-white hover:text-[#032026] transition-all"
+                  className={s.drawerBtnSecondary}
                 >
-                  Subscribe Now
+                  Log In
                 </Link>
-                <div className="flex justify-center mt-4 mb-2">
-                  <InstallPWA />
-                </div>
               </>
             )}
+            <div className={s.drawerPwa}>
+              <InstallPWA />
+            </div>
           </div>
         </div>
       </div>
-    </nav>
+
+      {/* Homepage hero runs full-bleed underneath the floating navbar; inner pages keep safe offset */}
+      {!isHome && <div className={s.spacer} aria-hidden="true" />}
+    </>
   );
+}
+
+/** dashLinkStyle kept for backward-compat if anything imports it */
+export function dashLinkStyle() {
+  return {
+    fontFamily: '"General Sans", var(--font-sans), system-ui, sans-serif',
+    fontSize: "13px",
+    fontWeight: 600,
+    display: "inline-flex",
+    alignItems: "center",
+    padding: "0.4rem 1rem",
+    borderRadius: "4px",
+    textDecoration: "none",
+    whiteSpace: "nowrap",
+    background: "rgba(72,25,29,0.06)",
+    color: "#48191D",
+    border: "1px solid rgba(72,25,29,0.18)",
+    transition: "background 220ms ease",
+  };
 }

@@ -163,6 +163,45 @@ const OrderSchema = new mongoose.Schema(
       type: String,
       trim: true,
     },
+    // ── D2C fields (additive — existing rental orders default to [] / null) ──
+    /** Reference to the Checkout record that generated this Order */
+    checkoutId: {
+      type: String,
+      default: null,
+      trim: true,
+    },
+    /** Individual product line items for direct-sale orders */
+    lineItems: {
+      type: [
+        {
+          productId:       { type: String, trim: true },
+          productName:     { type: String, trim: true },
+          collection:      { type: String, trim: true },
+          sizeId:          { type: String, trim: true },
+          qty:             { type: Number, min: 1 },
+          unitPriceRupees: { type: Number },
+          lineTotalRupees: { type: Number },
+          _id:             false,
+        },
+      ],
+      default: [],
+    },
+    /** Subtotal before discounts (D2C) */
+    subtotalRupees: { type: Number, default: null },
+    /** Shipping charge in rupees (0 = free) */
+    shippingRupees: { type: Number, default: 0 },
+    /** Currency — always INR */
+    currency: { type: String, default: "INR", enum: ["INR"] },
+    /** Payment capture status from Razorpay */
+    paymentStatus: {
+      type: String,
+      enum: ["PENDING", "CAPTURED", "AUTHORIZED", "FAILED"],
+      default: "PENDING",
+    },
+    paymentMethod: {
+      type: String,
+      trim: true,
+    },
     lastSwapDate: {
       type: Date,
     },

@@ -1,11 +1,40 @@
 @import "tailwindcss";
 
+/* ═══════════════════════════════════════════════════════════════
+   CLOSETRUSH V6 — GLOBAL STOREFRONT THEME
+   ONE BRAND · ONE THEME · PRODUCTS FIRST
+
+   Approved palette:
+     Powder Blue  #C9DDF0
+     Oxblood      #48191D
+     Muted Blue   #A3BED8
+     Warm Cream   #F5EDE2
+
+   Token remapping strategy:
+   - charcoal-ink  → Oxblood (#48191D)   (was dark navy #032026)
+   - linen-gold    → Oxblood (#48191D)   (was teal #05D4B5 — primary CTA)
+   - alabaster-linen → Warm Cream (#F5EDE2) (was off-white #FAF9F6)
+   - sage-mist     → Powder Blue (#C9DDF0)
+   - accent-gold   → Oxblood (#48191D)
+   - accent-teal   → Muted Blue (#A3BED8)
+
+   This single remapping propagates V4 colors across every page
+   that uses these Tailwind utility classes — no per-file changes needed.
+   Admin theme uses .admin-theme which preserves its own overrides.
+   ═══════════════════════════════════════════════════════════════ */
+
 :root {
-  --background: #FCFBF9; /* Luxurious Warm Alabaster */
-  --foreground: #0D1518; /* Obsidian Ink */
-  --primary-navy: #0D1518;
-  --accent-teal: #1A4F54; /* Thermodynamic Teal */
-  --accent-gold: #05D4B5; /* Vibrant Turquoise */
+  --background: #F5EDE2; /* Warm Cream */
+  --foreground: #48191D; /* Oxblood */
+  --primary-navy: #48191D;
+  --accent-teal: #A3BED8;  /* Muted Blue */
+  --accent-gold: #48191D;  /* Oxblood — was teal */
+
+  /* V6 storefront tokens (also consumed by shop.module.css tokenScope) */
+  --cr-ox:     #48191D;
+  --cr-cream:  #F5EDE2;
+  --cr-powder: #C9DDF0;
+  --cr-muted:  #A3BED8;
 }
 
 @theme inline {
@@ -14,25 +43,27 @@
   --color-primary-navy: var(--primary-navy);
   --color-accent-teal: var(--accent-teal);
   --color-accent-gold: var(--accent-gold);
-  
-  --color-alabaster-linen: #FAF9F6;
-  --color-chalk-white: #FFFFFF;
-  --color-charcoal-ink: #032026;
-  --color-linen-gold: #05D4B5;
-  --color-sage-mist: #DCEBEB;
-  
-  --color-teal-50: #F0F6F6;
-  --color-teal-100: #DEECEC;
-  --color-teal-200: #BBD5D7;
-  --color-teal-300: #93B9BC;
-  --color-teal-400: #65979C;
-  --color-teal-500: #1A4F54;
-  --color-teal-600: #143F43;
-  --color-teal-700: #0F3032;
-  --color-teal-800: #0B2022;
-  --color-teal-900: #071516;
-  --color-teal-950: #030A0A;
-  
+
+  /* ── Core brand token remapping ── */
+  --color-alabaster-linen: #F5EDE2;   /* Warm Cream — was #FAF9F6 */
+  --color-chalk-white:     #FFFFFF;
+  --color-charcoal-ink:    #48191D;   /* Oxblood — was #032026 dark navy */
+  --color-linen-gold:      #48191D;   /* Oxblood — was #05D4B5 teal */
+  --color-sage-mist:       #C9DDF0;   /* Powder Blue — was teal-tinted grey */
+
+  /* Teal scale — remap to Oxblood/Blue range so teal-* classes harmonise */
+  --color-teal-50:  #F5EDE2;   /* Warm Cream tint */
+  --color-teal-100: #EDE5D8;   /* Cream hover */
+  --color-teal-200: #C9DDF0;   /* Powder Blue */
+  --color-teal-300: #A3BED8;   /* Muted Blue */
+  --color-teal-400: #7BA0C0;   /* Muted Blue mid */
+  --color-teal-500: #48191D;   /* Oxblood */
+  --color-teal-600: #3A1216;   /* Oxblood dark */
+  --color-teal-700: #2B0D10;   /* Oxblood deeper */
+  --color-teal-800: #1D090B;   /* Near black */
+  --color-teal-900: #120507;
+  --color-teal-950: #0A0304;
+
   --font-serif: var(--font-serif), Georgia, serif;
   --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
@@ -44,7 +75,9 @@ html {
 }
 
 body {
+  background-color: #F5EDE2;
   background-color: var(--color-alabaster-linen);
+  color: #48191D;
   color: var(--color-charcoal-ink);
   min-height: 100%;
   text-rendering: optimizeLegibility;
@@ -63,12 +96,12 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--color-linen-gold);
+  background: rgba(72,25,29,0.3);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--color-accent-teal);
+  background: #48191D;
 }
 
 /* Premium Typography Classes */
@@ -382,13 +415,12 @@ body {
   scrollbar-width: none;
 }
 
-/* Blog Content Body Typography (MS Word Style) */
 .blog-content-body h2,
 .word-editor-canvas h2 {
   font-family: var(--font-serif), Georgia, serif;
   font-size: 1.85rem;
   font-weight: 700;
-  color: #032026;
+  color: #48191D;
   margin-top: 2.25rem;
   margin-bottom: 1rem;
   line-height: 1.25;
@@ -400,7 +432,7 @@ body {
   font-family: var(--font-serif), Georgia, serif;
   font-size: 1.4rem;
   font-weight: 600;
-  color: #1A4F54;
+  color: #3A1216;
   margin-top: 1.75rem;
   margin-bottom: 0.75rem;
   scroll-margin-top: 100px;
@@ -411,7 +443,7 @@ body {
   margin-bottom: 1.25rem;
   font-size: 1.05rem;
   line-height: 1.8;
-  color: #2D3748;
+  color: #2D1618;
 }
 
 .blog-content-body ul,
@@ -437,11 +469,11 @@ body {
 
 .blog-content-body blockquote,
 .word-editor-canvas blockquote {
-  border-left: 4px solid #05D4B5;
+  border-left: 4px solid #C9DDF0;
   padding: 16px 22px;
-  background-color: #F0F6F6;
+  background-color: rgba(201,221,240,0.12);
   font-style: italic;
-  color: #032026;
+  color: #48191D;
   margin: 1.75rem 0;
   border-radius: 6px;
 }
@@ -458,8 +490,8 @@ body {
 
 .blog-content-body table thead tr,
 .word-editor-canvas table thead tr {
-  background-color: #032026;
-  color: #FFFFFF;
+  background-color: #48191D;
+  color: #F5EDE2;
 }
 
 .blog-content-body table th,
@@ -472,7 +504,7 @@ body {
 
 .blog-content-body table tbody tr:nth-child(even),
 .word-editor-canvas table tbody tr:nth-child(even) {
-  background-color: #FAF9F6;
+  background-color: #F5EDE2;
 }
 
 .blog-content-body figure,
